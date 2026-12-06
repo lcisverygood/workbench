@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Workbench</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <aside class="dock">
+      <div class="dock-brand" title="工作台">W</div>
+      <nav id="dockList" class="dock-list"></nav>
+      <div class="dock-spacer"></div>
+      <button id="dockHelp" class="dock-help" title="使用提示">?</button>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="viewTitle">文件</h1>
+          <span id="viewSubtitle" class="subtitle">拖入文件，双击打开</span>
+        </div>
+        <div class="topbar-right">
+          <button id="addRegionBtn" class="primary-btn"><span class="plus">＋</span> 添加分区</button>
+          <button id="addTodoBtn" class="primary-btn primary-btn-soft" hidden><span class="plus">＋</span> 添加待办</button>
+          <button id="searchBtn" class="icon-btn top-icon" title="搜索备注 (Ctrl+F)" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          </button>
+          <button id="viewAllBtn" class="icon-btn top-icon" title="查看全部待办" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="fallbackBanner" class="fallback-banner" hidden>
+        当前为页面预览模式：文件拖拽与双击打开需要在桌面应用中运行。请双击项目目录下的「启动工作台.bat」使用完整功能。
+      </div>
+
+      <section id="workspace" class="workspace"></section>
+    </main>
+  </div>
+
+  <div id="layoutPopover" class="layout-popover" hidden>
+    <div class="popover-head">
+      <span>选择分屏方式</span>
+      <button id="closePopover" class="icon-btn" title="关闭">×</button>
+    </div>
+    <p class="popover-desc">当前分区将按所选方式拆分</p>
+    <div id="layoutGrid" class="layout-grid"></div>
+  </div>
+
+  <div id="todoModal" class="modal-backdrop" hidden></div>
+  <div id="allModal" class="modal-backdrop" hidden></div>
+  <div id="noteModal" class="modal-backdrop" hidden></div>
+  <div id="notesModal" class="modal-backdrop" hidden></div>
+  <div id="attachmentsModal" class="modal-backdrop" hidden></div>
+  <div id="searchModal" class="modal-backdrop" hidden></div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

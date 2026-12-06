@@ -1,0 +1,28 @@
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
+
+contextBridge.exposeInMainWorld('workbench', {
+  getPathForFile: (file) => {
+    if (webUtils && typeof webUtils.getPathForFile === 'function') {
+      return webUtils.getPathForFile(file);
+    }
+    return file && file.path ? file.path : '';
+  },
+  openFiles: () => ipcRenderer.invoke('dialog:openFiles'),
+  relocateFile: (defaultPath) => ipcRenderer.invoke('dialog:relocateFile', defaultPath),
+  openPath: (target) => ipcRenderer.invoke('shell:openPath', target),
+  showItemInFolder: (target) => ipcRenderer.invoke('shell:showItem', target),
+  stat: (target) => ipcRenderer.invoke('fs:stat', target),
+  loadState: () => ipcRenderer.invoke('state:load'),
+  saveState: (state) => ipcRenderer.invoke('state:save', state),
+  openNoteWindow: (note) => ipcRenderer.invoke('note:openWindow', note),
+  openMindWindow: (note) => ipcRenderer.invoke('mind:openWindow', note),
+  createWpsFile: (options) => ipcRenderer.invoke('note:createFile', options),
+  runScript: (payload) => ipcRenderer.invoke('script:run', payload),
+  collectScriptResults: (payload) => ipcRenderer.invoke('script:collect', payload),
+  searchFileContents: (paths) => ipcRenderer.invoke('search:fileContents', paths),
+  onNoteUpdate: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on('note:window-update', listener);
+    return () => ipcRenderer.removeListener('note:window-update', listener);
+  }
+});

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>备注</title>
+  <link rel="stylesheet" href="note-window.css">
+</head>
+<body>
+  <div class="note-window">
+    <div id="noteBar" class="note-bar">
+      <input id="noteTitle" class="note-title" placeholder="备注标题">
+      <div class="note-actions">
+        <button id="pinBtn" class="note-btn" title="置顶 / 取消置顶">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 14v7"/></svg>
+        </button>
+        <button id="closeBtn" class="note-btn" title="关闭窗口">×</button>
+      </div>
+    </div>
+    <textarea id="noteContent" class="note-content" placeholder="在这里输入备注内容..."></textarea>
+    <div id="noteAttachments" class="note-attachments" hidden></div>
+    <div id="resizeHandle" class="note-resize" title="拖动调整大小"></div>
+  </div>
+  <script src="note-window.js"></script>
+</body>
+</html>

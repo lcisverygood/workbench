@@ -1,0 +1,12 @@
+node_modules/
+dist/
+output/
+state.json
+initial-state.json.bak
+__test_tmp__/
+__test__/
+__search_test__/
+__gui_test__/
+__pkg_test__/
+*.log
+.DS_Store

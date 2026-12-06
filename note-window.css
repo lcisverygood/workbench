@@ -1,0 +1,96 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  background: #fffdf2;
+  color: #334155;
+}
+.note-window {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e5c96a;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(60, 50, 20, 0.22);
+  background: #fffdf2;
+}
+.note-bar {
+  flex: 0 0 40px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  background: #fff3b0;
+  border-bottom: 1px solid #ead17a;
+  -webkit-app-region: drag;
+}
+.note-title {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  color: #6b5310;
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+.note-actions { display: flex; align-items: center; gap: 3px; -webkit-app-region: no-drag; }
+.note-btn {
+  width: 26px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 6px;
+  background: transparent; color: #7a651e; cursor: pointer;
+  font-size: 18px; line-height: 1;
+}
+.note-btn:hover { background: rgba(120, 95, 20, 0.12); }
+.note-btn.active { color: #b45309; background: rgba(180, 83, 9, 0.14); }
+.note-btn svg { width: 15px; height: 15px; }
+.note-content {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  resize: none;
+  border: 0;
+  outline: none;
+  padding: 12px 14px 16px;
+  background: transparent;
+  color: #3f3a24;
+  font: 13px/1.65 "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  -webkit-app-region: no-drag;
+}
+.note-attachments {
+  flex: 0 0 auto;
+  display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+  padding: 7px 10px;
+  border-top: 1px dashed #e3cd7c;
+  background: rgba(255, 240, 170, 0.45);
+  -webkit-app-region: no-drag;
+}
+.note-attach-title { font-size: 11px; color: #8a731f; margin-right: 2px; }
+.note-attach-btn {
+  max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  border: 1px solid #e0c76f; background: #fffbe8; color: #6b5310;
+  border-radius: 6px; padding: 3px 7px; font-size: 11px; cursor: pointer;
+}
+.note-attach-btn:hover { background: #fff2b8; }
+.note-attach-hint { font-size: 10.5px; color: #a08b3c; }
+.note-attachments.drag-over { outline: 2px dashed #c99b17; outline-offset: -3px; background: #fff0ad; }
+.note-resize {
+  position: absolute;
+  right: 0; bottom: 0;
+  width: 18px; height: 18px;
+  cursor: nwse-resize;
+  -webkit-app-region: no-drag;
+}
+.note-resize::after {
+  content: "";
+  position: absolute;
+  right: 4px; bottom: 4px;
+  width: 9px; height: 9px;
+  border-right: 2px solid #c4a83f;
+  border-bottom: 2px solid #c4a83f;
+  border-radius: 1px;
+}

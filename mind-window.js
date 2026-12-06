@@ -1,0 +1,637 @@
+(function () {
+  'use strict';
+
+  const api = window.mindApi || null;
+  const titleInput = document.getElementById('mindTitle');
+  const outlineInput = document.getElementById('outlineInput');
+  const outlinePreview = document.getElementById('outlinePreview');
+  const mindCanvas = document.getElementById('mindCanvas');
+  const outlinePanel = document.getElementById('outlinePanel');
+  const mindPanel = document.getElementById('mindPanel');
+  const attachmentsBox = document.getElementById('mindAttachments');
+  const closeBtn = document.getElementById('closeBtn');
+  const tip = document.getElementById('mindTip');
+
+  let noteId = null;
+  let currentView = 'mind';
+  let saveTimer = null;
+  let tipTimer = null;
+  let attachments = [];
+  let tree = null;
+  let selectedPath = '';
+  let collapsed = new Set();
+  let scale = 1;
+  let dragState = null;
+
+  function pushUpdate(patch) {
+    if (!api || !noteId) return;
+    api.update(Object.assign({ id: noteId }, patch));
+  }
+
+  function scheduleUpdate(patch) {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { pushUpdate(patch); }, 200);
+  }
+
+  function showTip(message) {
+    if (!tip) return;
+    tip.textContent = message;
+    clearTimeout(tipTimer);
+    tipTimer = setTimeout(function () {
+      tip.textContent = '大纲与导图双向同步 · 双击节点编辑 · Tab 子节点 · Enter 同级 · Delete 删除 · 拖到另一节点可改父级';
+    }, 2200);
+  }
+
+  function esc(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+  }
+
+  function cleanLine(line) {
+    return String(line).replace(/^\s*(?:#{1,6}\s+|[-*•]\s+|\d+[.)]\s+)/, '').trim();
+  }
+
+  function parseOutline(text) {
+    const lines = String(text || '').split(/\r?\n/).filter(function (line) { return line.trim(); });
+    if (!lines.length) return { text: '中心主题', children: [], _path: '' };
+    const root = { text: cleanLine(lines[0]) || '中心主题', children: [], _path: '' };
+    const stack = [root];
+    lines.slice(1).forEach(function (line) {
+      const rawIndent = line.match(/^[\t ]*/)[0].replace(/\t/g, '  ').length;
+      const depth = Math.max(1, Math.floor(rawIndent / 2) + 1);
+      const node = { text: cleanLine(line) || '未命名节点', children: [], _path: '' };
+      while (stack.length > depth) stack.pop();
+      const parent = stack[stack.length - 1] || root;
+      parent.children.push(node);
+      stack.push(node);
+    });
+    assignPaths(root);
+    return root;
+  }
+
+  function serialize(root) {
+    const lines = ['# ' + (root.text || '中心主题')];
+    function walk(node, level) {
+      node.children.forEach(function (child) {
+        lines.push('  '.repeat(Math.max(0, level - 1)) + '- ' + child.text);
+        walk(child, level + 1);
+      });
+    }
+    walk(root, 1);
+    return lines.join('\n');
+  }
+
+  function renderOutlinePreview() {
+    if (!outlinePreview) return;
+    const root = parseOutline(outlineInput.value);
+    let html = '';
+    function walk(node, level) {
+      if (level === 0) {
+        html += '<div class="md-row md-root"><span class="md-hash">#</span><span class="md-text">' + esc(node.text) + '</span></div>';
+      } else {
+        html += '<div class="md-row md-item" style="--md-level:' + level + '">' +
+          '<span class="md-guide"></span><span class="md-bullet"></span>' +
+          '<span class="md-text">' + esc(node.text) + '</span></div>';
+      }
+      node.children.forEach(function (child) { walk(child, level + 1); });
+    }
+    walk(root, 0);
+    outlinePreview.innerHTML = html;
+  }
+
+  function assignPaths(root) {
+    function walk(node, path) {
+      node._path = path;
+      node.children.forEach(function (child, index) {
+        walk(child, path ? path + '-' + index : String(index));
+      });
+    }
+    walk(root, '');
+  }
+
+  function findNode(path) {
+    if (!tree) return null;
+    if (!path) return tree;
+    let node = tree;
+    const parts = String(path).split('-');
+    for (let i = 0; i < parts.length; i += 1) {
+      if (!node) return null;
+      node = node.children[Number(parts[i])];
+    }
+    return node || null;
+  }
+
+  function parentInfo(path) {
+    if (!path) return null;
+    const parts = String(path).split('-');
+    const index = Number(parts.pop());
+    const parentPath = parts.join('-');
+    const parent = findNode(parentPath);
+    if (!parent) return null;
+    return { parent: parent, parentPath: parentPath, index: index };
+  }
+
+  function isDescendant(path, ancestorPath) {
+    return !!path && !!ancestorPath && path.indexOf(ancestorPath + '-') === 0;
+  }
+
+  function layoutTree(root) {
+    const cursor = { y: 26 };
+    let maxDepth = 0;
+    function walk(node, depth) {
+      node.depth = depth;
+      node.x = 26 + depth * 200;
+      maxDepth = Math.max(maxDepth, depth);
+      node._folded = node.children.length > 0 && collapsed.has(node._path);
+      const visible = node._folded ? [] : node.children;
+      if (!visible.length) {
+        node.y = cursor.y;
+        cursor.y += 50;
+        return;
+      }
+      visible.forEach(function (child) { walk(child, depth + 1); });
+      node.y = (visible[0].y + visible[visible.length - 1].y) / 2;
+    }
+    walk(root, 0);
+    return {
+      height: Math.max(cursor.y + 26, 320),
+      width: Math.max(maxDepth * 200 + 250, 620)
+    };
+  }
+
+  function boxWidth(text) {
+    return Math.min(210, Math.max(92, String(text).length * 14 + 28));
+  }
+
+  function edgePath(x1, y1, x2, y2) {
+    const mid = (x1 + x2) / 2;
+    return 'M ' + x1 + ' ' + y1 + ' C ' + mid + ' ' + y1 + ', ' + mid + ' ' + y2 + ', ' + x2 + ' ' + y2;
+  }
+
+  function renderMind() {
+    if (!tree) tree = parseOutline(outlineInput.value);
+    const size = layoutTree(tree);
+    const nodes = [];
+    const edges = [];
+    function walk(node) {
+      nodes.push(node);
+      if (node._folded) return;
+      node.children.forEach(function (child) {
+        const x1 = node.x + boxWidth(node.text);
+        const y1 = node.y;
+        const x2 = child.x;
+        const y2 = child.y;
+        edges.push('<path class="mind-edge" data-from="' + esc(node._path) + '" data-to="' + esc(child._path) + '" d="' + edgePath(x1, y1, x2, y2) + '" fill="none" stroke="#9db9ef" stroke-width="1.6"/>');
+        walk(child);
+      });
+    }
+    walk(tree);
+
+    const rects = nodes.map(function (node, index) {
+      const w = boxWidth(node.text);
+      const isRoot = index === 0;
+      const selected = node._path === selectedPath;
+      const fill = isRoot ? '#5b8def' : (selected ? '#e8f0ff' : '#fff');
+      const stroke = selected ? '#5b8def' : (isRoot ? '#5b8def' : '#cbd8ea');
+      const color = isRoot ? '#fff' : '#334155';
+      const label = String(node.text).length > 16 ? String(node.text).slice(0, 15) + '…' : node.text;
+      const toggle = node.children.length
+        ? '<g class="mind-toggle" data-toggle="' + esc(node._path) + '">' +
+            '<circle cx="' + (node.x - 10) + '" cy="' + node.y + '" r="8" fill="#fff" stroke="#9db9ef"/>' +
+            '<text x="' + (node.x - 10) + '" y="' + (node.y + 4) + '" text-anchor="middle" font-size="11" fill="#5b8def">' +
+            (node._folded ? '+' : '−') + '</text></g>'
+        : '';
+      return '<g class="mind-node' + (selected ? ' selected' : '') + '" data-node="' + esc(node._path) + '">' +
+        '<rect class="mind-node-box" x="' + node.x + '" y="' + (node.y - 17) + '" width="' + w + '" height="34" rx="8" fill="' + fill + '" stroke="' + stroke + '"/>' +
+        '<text x="' + (node.x + w / 2) + '" y="' + (node.y + 4) + '" text-anchor="middle" font-size="12" fill="' + color + '">' + esc(label) + '</text>' +
+        toggle +
+        '</g>';
+    }).join('');
+
+    const stageWidth = Math.round(size.width * scale);
+    const stageHeight = Math.round(size.height * scale);
+    mindCanvas.innerHTML =
+      '<div class="mind-stage" style="width:' + stageWidth + 'px;height:' + stageHeight + 'px">' +
+        '<svg width="' + stageWidth + '" height="' + stageHeight + '" viewBox="0 0 ' + size.width + ' ' + size.height + '">' +
+          edges.join('') + rects +
+        '</svg>' +
+        '<input id="nodeEditor" class="node-editor" hidden>' +
+      '</div>';
+    bindMindEvents();
+    updateToolState();
+  }
+
+  function updateToolState() {
+    const node = findNode(selectedPath);
+    mindPanel.querySelectorAll('[data-mind]').forEach(function (button) {
+      const action = button.dataset.mind;
+      if (action === 'sibling' || action === 'delete' || action === 'up' || action === 'down') {
+        button.disabled = !selectedPath;
+      } else if (action === 'edit') {
+        button.disabled = !node;
+      } else if (action === 'collapse') {
+        button.disabled = !node || !node.children.length;
+      }
+      if (action === 'collapse' && node && node.children.length) {
+        button.textContent = node._folded ? '展开' : '折叠';
+      }
+    });
+  }
+
+  function commitTree() {
+    assignPaths(tree);
+    outlineInput.value = serialize(tree);
+    scheduleUpdate({ outline: outlineInput.value });
+    renderOutlinePreview();
+    renderMind();
+  }
+
+  function startEdit(path, shouldSelect) {
+    const node = findNode(path);
+    if (!node) return;
+    selectedPath = path;
+    renderMind();
+    const editor = document.getElementById('nodeEditor');
+    if (!editor) return;
+    editor.style.left = (node.x * scale) + 'px';
+    editor.style.top = ((node.y - 17) * scale) + 'px';
+    editor.style.width = (boxWidth(node.text) * scale) + 'px';
+    editor.style.height = (34 * scale) + 'px';
+    editor.style.fontSize = (12 * scale) + 'px';
+    editor.value = node.text;
+    editor.hidden = false;
+    editor.focus();
+    if (shouldSelect !== false) editor.select();
+    let done = false;
+    function finish(commit) {
+      if (done) return;
+      done = true;
+      if (commit) {
+        const value = editor.value.trim() || '未命名节点';
+        if (value !== node.text) {
+          node.text = value;
+          commitTree();
+          return;
+        }
+      }
+      renderMind();
+    }
+    editor.addEventListener('keydown', function (event) {
+      event.stopPropagation();
+      if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+      else if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+    });
+    editor.addEventListener('blur', function () { finish(true); });
+  }
+
+  function addChild() {
+    const parent = findNode(selectedPath);
+    if (!parent) return;
+    const node = { text: '新节点', children: [], _path: '' };
+    parent.children.push(node);
+    collapsed.delete(selectedPath);
+    selectedPath = selectedPath ? selectedPath + '-' + (parent.children.length - 1) : String(parent.children.length - 1);
+    commitTree();
+    startEdit(selectedPath);
+  }
+
+  function addSibling() {
+    const info = parentInfo(selectedPath);
+    if (!info) { showTip('中心主题没有同级节点'); return; }
+    const node = { text: '新节点', children: [], _path: '' };
+    info.parent.children.splice(info.index + 1, 0, node);
+    selectedPath = info.parentPath
+      ? info.parentPath + '-' + (info.index + 1)
+      : String(info.index + 1);
+    commitTree();
+    startEdit(selectedPath);
+  }
+
+  function deleteNode() {
+    if (!selectedPath) { showTip('中心主题不能删除'); return; }
+    const info = parentInfo(selectedPath);
+    if (!info) { showTip('中心主题不能删除'); return; }
+    info.parent.children.splice(info.index, 1);
+    selectedPath = info.parentPath;
+    commitTree();
+  }
+
+  function toggleCollapse() {
+    const node = findNode(selectedPath);
+    if (!node || !node.children.length) return;
+    if (collapsed.has(selectedPath)) collapsed.delete(selectedPath);
+    else collapsed.add(selectedPath);
+    renderMind();
+  }
+
+  function moveSibling(offset) {
+    const info = parentInfo(selectedPath);
+    if (!info) return;
+    const target = info.index + offset;
+    if (target < 0 || target >= info.parent.children.length) return;
+    const list = info.parent.children;
+    const item = list.splice(info.index, 1)[0];
+    list.splice(target, 0, item);
+    selectedPath = info.parentPath ? info.parentPath + '-' + target : String(target);
+    commitTree();
+  }
+
+  function reparent(sourcePath, targetPath) {
+    if (!sourcePath || !targetPath || sourcePath === targetPath) return;
+    if (isDescendant(targetPath, sourcePath)) { showTip('不能把节点拖到自己的子节点下'); return; }
+    const source = parentInfo(sourcePath);
+    const target = findNode(targetPath);
+    if (!source || !target) return;
+    const node = source.parent.children.splice(source.index, 1)[0];
+    target.children.push(node);
+    collapsed.delete(targetPath);
+    selectedPath = targetPath ? targetPath + '-' + (target.children.length - 1) : String(target.children.length - 1);
+    commitTree();
+    showTip('已移动到「' + target.text + '」下');
+  }
+
+  function bindMindEvents() {
+    mindCanvas.querySelectorAll('.mind-node').forEach(function (group) {
+      const path = group.dataset.node;
+      group.addEventListener('mousedown', function (event) {
+        if (event.target.closest('[data-toggle]')) return;
+        if (event.button !== 0) return;
+        event.preventDefault();
+        dragState = { path: path, x: event.clientX, y: event.clientY, moved: false };
+      });
+    });
+
+    mindCanvas.onclick = function (event) {
+      if (event.target.id === 'nodeEditor') return;
+      if (event.detail >= 2) return;
+      const toggle = event.target.closest('[data-toggle]');
+      if (toggle) {
+        event.stopPropagation();
+        const path = toggle.dataset.toggle;
+        if (collapsed.has(path)) collapsed.delete(path);
+        else collapsed.add(path);
+        renderMind();
+        return;
+      }
+      const group = event.target.closest('[data-node]');
+      if (group) {
+        selectedPath = group.dataset.node;
+        renderMind();
+      }
+    };
+
+    mindCanvas.ondblclick = function (event) {
+      if (event.target.closest('[data-toggle]')) return;
+      const group = event.target.closest('[data-node]');
+      if (group) {
+        event.preventDefault();
+        event.stopPropagation();
+        startEdit(group.dataset.node);
+      }
+    };
+  }
+
+  document.addEventListener('mousemove', function (event) {
+    if (!dragState || !dragState.path) return;
+    const dx = event.clientX - dragState.x;
+    const dy = event.clientY - dragState.y;
+    if (!dragState.moved && Math.abs(dx) + Math.abs(dy) > 6) {
+      dragState.moved = true;
+      mindCanvas.classList.add('dragging');
+      const sourcePath = dragState.path;
+      dragState.ghosts = Array.from(mindCanvas.querySelectorAll('[data-node]')).filter(function (group) {
+        const path = group.dataset.node;
+        return path === sourcePath || path.indexOf(sourcePath + '-') === 0;
+      });
+      dragState.ghostSet = new Set(dragState.ghosts.map(function (group) { return group.dataset.node; }));
+      dragState.edges = Array.from(mindCanvas.querySelectorAll('.mind-edge'));
+      dragState.ghosts.forEach(function (group) {
+        group.style.pointerEvents = 'none';
+        group.classList.add('drag-ghost');
+      });
+    }
+    if (!dragState.moved) return;
+
+    const sx = dx / scale;
+    const sy = dy / scale;
+    dragState.ghosts.forEach(function (group) {
+      group.setAttribute('transform', 'translate(' + sx + ',' + sy + ')');
+    });
+    dragState.edges.forEach(function (edge) {
+      const fromGhost = dragState.ghostSet.has(edge.dataset.from);
+      const toGhost = dragState.ghostSet.has(edge.dataset.to);
+      if (fromGhost && toGhost) {
+        edge.setAttribute('transform', 'translate(' + sx + ',' + sy + ')');
+      } else if (!fromGhost && toGhost) {
+        edge.removeAttribute('transform');
+        const parent = findNode(edge.dataset.from);
+        const child = findNode(edge.dataset.to);
+        if (parent && child) {
+          edge.setAttribute('d', edgePath(
+            parent.x + boxWidth(parent.text), parent.y,
+            child.x + sx, child.y + sy
+          ));
+        }
+      }
+    });
+
+    mindCanvas.querySelectorAll('.drop-target').forEach(function (group) {
+      group.classList.remove('drop-target');
+    });
+    const element = document.elementFromPoint(event.clientX, event.clientY);
+    const group = element && element.closest ? element.closest('[data-node]') : null;
+    dragState.targetPath = (group && !dragState.ghostSet.has(group.dataset.node)) ? group.dataset.node : null;
+    if (dragState.targetPath) group.classList.add('drop-target');
+  });
+
+  document.addEventListener('mouseup', function () {
+    if (!dragState) return;
+    const state = dragState;
+    dragState = null;
+    if (!state.moved) return;
+    let targetPath = state.targetPath;
+    if (state.ghostSet) {
+      const element = document.elementFromPoint(event.clientX, event.clientY);
+      const group = element && element.closest ? element.closest('[data-node]') : null;
+      if (group && !state.ghostSet.has(group.dataset.node)) targetPath = group.dataset.node;
+    }
+    mindCanvas.classList.remove('dragging');
+    renderMind();
+    if (targetPath && targetPath !== state.path) reparent(state.path, targetPath);
+  });
+
+  mindPanel.querySelectorAll('[data-mind]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      const action = button.dataset.mind;
+      if (action === 'child') addChild();
+      else if (action === 'sibling') addSibling();
+      else if (action === 'edit') startEdit(selectedPath);
+      else if (action === 'delete') deleteNode();
+      else if (action === 'collapse') toggleCollapse();
+      else if (action === 'up') moveSibling(-1);
+      else if (action === 'down') moveSibling(1);
+      else if (action === 'zoomout') setScale(scale - 0.1);
+      else if (action === 'zoomin') setScale(scale + 0.1);
+      else if (action === 'zoomreset') setScale(1);
+    });
+  });
+
+  function setScale(value) {
+    scale = Math.max(0.6, Math.min(1.8, Math.round(value * 10) / 10));
+    renderMind();
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (currentView !== 'mind') return;
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) return;
+    if (event.key === 'Tab') { event.preventDefault(); addChild(); }
+    else if (event.key === 'Enter') { event.preventDefault(); addSibling(); }
+    else if (event.key === 'Delete' || event.key === 'Backspace') { event.preventDefault(); deleteNode(); }
+    else if (event.key === 'F2') { event.preventDefault(); startEdit(selectedPath); }
+    else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+      event.preventDefault();
+      const info = parentInfo(selectedPath);
+      if (!info) return;
+      const next = info.index + (event.key === 'ArrowUp' ? -1 : 1);
+      const node = info.parent.children[next];
+      if (!node) return;
+      selectedPath = info.parentPath ? info.parentPath + '-' + next : String(next);
+      renderMind();
+    } else if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      const info = parentInfo(selectedPath);
+      if (!info) return;
+      selectedPath = info.parentPath;
+      renderMind();
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      const node = findNode(selectedPath);
+      if (node && node.children.length) {
+        selectedPath = selectedPath ? selectedPath + '-0' : '0';
+        renderMind();
+      }
+    }
+  });
+
+  function syncView() {
+    document.querySelectorAll('[data-view]').forEach(function (button) {
+      button.classList.toggle('active', button.dataset.view === currentView);
+    });
+    outlinePanel.classList.toggle('active', currentView === 'outline');
+    mindPanel.classList.toggle('active', currentView === 'mind');
+    if (currentView === 'mind') renderMind();
+  }
+
+  document.querySelectorAll('[data-view]').forEach(function (button) {
+    button.addEventListener('click', function () {
+      currentView = button.dataset.view;
+      scheduleUpdate({ view: currentView });
+      syncView();
+    });
+  });
+
+  titleInput.addEventListener('input', function () { scheduleUpdate({ title: titleInput.value }); });
+  outlineInput.addEventListener('input', function () {
+    scheduleUpdate({ outline: outlineInput.value });
+    tree = parseOutline(outlineInput.value);
+    collapsed.clear();
+    if (selectedPath && !findNode(selectedPath)) selectedPath = '';
+    renderOutlinePreview();
+    if (currentView === 'mind') renderMind();
+  });
+  outlineInput.addEventListener('keydown', function (event) {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const start = outlineInput.selectionStart;
+      const end = outlineInput.selectionEnd;
+      const insert = event.shiftKey ? '' : '  ';
+      if (event.shiftKey) {
+        const before = outlineInput.value.slice(0, start);
+        const lineStart = before.lastIndexOf('\n') + 1;
+        if (outlineInput.value.slice(lineStart, lineStart + 2) === '  ') {
+          outlineInput.value = outlineInput.value.slice(0, lineStart) + outlineInput.value.slice(lineStart + 2);
+          outlineInput.selectionStart = outlineInput.selectionEnd = Math.max(lineStart, start - 2);
+        }
+      } else {
+        outlineInput.value = outlineInput.value.slice(0, start) + insert + outlineInput.value.slice(end);
+        outlineInput.selectionStart = outlineInput.selectionEnd = start + insert.length;
+      }
+      outlineInput.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+
+  function renderAttachments() {
+    if (!attachmentsBox) return;
+    const list = attachmentsBox.querySelector('.mind-attach-list');
+    if (!list) return;
+    if (!attachments.length) {
+      attachmentsBox.hidden = true;
+      return;
+    }
+    attachmentsBox.hidden = false;
+    list.innerHTML = '<span class="mind-attach-title">附件</span>' + attachments.map(function (attachment, index) {
+      const name = String(attachment.path || '').split(/[\\/]/).pop();
+      return '<button class="mind-attach-btn" data-attach="' + index + '" title="' + esc(attachment.path) + '">' + esc(name) + '</button>';
+    }).join('');
+    list.querySelectorAll('[data-attach]').forEach(function (button) {
+      button.addEventListener('click', async function () {
+        if (!api) return;
+        const attachment = attachments[Number(button.dataset.attach)];
+        if (attachment && attachment.path) await api.openPath(attachment.path);
+      });
+    });
+  }
+
+  function addDroppedFiles(files) {
+    if (!api || typeof api.getPathForFile !== 'function') return;
+    const paths = Array.from(files || []).map(function (file) { return api.getPathForFile(file); })
+      .filter(function (path) { return !!path; });
+    if (!paths.length) return;
+    paths.forEach(function (path) { attachments.push({ path: path, addedAt: Date.now() }); });
+    pushUpdate({ attachments: attachments });
+    renderAttachments();
+    showTip('已添加 ' + paths.length + ' 个附件');
+  }
+
+  if (attachmentsBox) {
+    attachmentsBox.addEventListener('dragover', function (event) {
+      if (!Array.from(event.dataTransfer.types || []).includes('Files')) return;
+      event.preventDefault();
+      attachmentsBox.classList.add('drag-over');
+    });
+    attachmentsBox.addEventListener('dragleave', function (event) {
+      if (attachmentsBox.contains(event.relatedTarget)) return;
+      attachmentsBox.classList.remove('drag-over');
+    });
+    attachmentsBox.addEventListener('drop', function (event) {
+      if (!Array.from(event.dataTransfer.types || []).includes('Files')) return;
+      event.preventDefault();
+      attachmentsBox.classList.remove('drag-over');
+      addDroppedFiles(event.dataTransfer.files);
+    });
+  }
+
+  closeBtn.addEventListener('click', function () {
+    clearTimeout(saveTimer);
+    pushUpdate({ title: titleInput.value, outline: outlineInput.value, view: currentView, attachments: attachments });
+    if (api && noteId) api.close(noteId);
+  });
+
+  if (api) {
+    api.onData(function (note) {
+      noteId = note.id;
+      titleInput.value = note.title || '思维导图';
+      outlineInput.value = note.outline || '# 中心主题\n- 一级主题\n  - 二级主题';
+      tree = parseOutline(outlineInput.value);
+      selectedPath = '';
+      collapsed.clear();
+      currentView = note.view === 'outline' ? 'outline' : 'mind';
+      attachments = note.attachments || [];
+      renderAttachments();
+      renderOutlinePreview();
+      syncView();
+    });
+  }
+})();

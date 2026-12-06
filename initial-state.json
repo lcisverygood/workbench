@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "root": {
+    "id": "init-files",
+    "type": "leaf",
+    "name": "常用文件",
+    "files": [],
+    "hidden": false
+  },
+  "activeDock": "files",
+  "activeLeafId": "init-files",
+  "todo": {
+    "customRoot": {
+      "id": "init-todo",
+      "type": "leaf",
+      "name": "日常待办",
+      "items": [],
+      "hidden": false
+    },
+    "weeklyItems": [],
+    "weeklyHidden": false
+  },
+  "activeTodoLeafId": "init-todo",
+  "notes": {
+    "customRoot": {
+      "id": "init-notes",
+      "type": "leaf",
+      "name": "常用备注",
+      "notes": [],
+      "hidden": false
+    }
+  },
+  "activeNoteLeafId": "init-notes",
+  "scripts": {
+    "customRoot": {
+      "id": "init-scripts",
+      "type": "leaf",
+      "name": "常用脚本",
+      "scripts": [],
+      "hidden": false
+    }
+  },
+  "activeScriptLeafId": "init-scripts"
+}

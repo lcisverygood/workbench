@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>思维导图备注</title>
+  <link rel="stylesheet" href="mind-window.css">
+</head>
+<body>
+  <div class="mind-app">
+    <header class="mind-head">
+      <input id="mindTitle" class="mind-title" placeholder="思维导图标题">
+      <div class="mind-switch">
+        <button type="button" data-view="outline">大纲笔记</button>
+        <button type="button" data-view="mind">思维导图</button>
+      </div>
+      <button id="closeBtn" class="mind-close" title="关闭">×</button>
+    </header>
+    <div id="mindTip" class="mind-tip">大纲与导图双向同步 · 双击节点编辑 · Tab 子节点 · Enter 同级 · Delete 删除 · 拖到另一节点可改父级</div>
+    <main class="mind-main">
+      <section id="outlinePanel" class="mind-panel">
+        <div class="outline-split">
+          <div class="outline-editor">
+            <div class="outline-pane-label">Markdown 大纲 · 编辑</div>
+            <textarea id="outlineInput" class="outline-input" spellcheck="false"></textarea>
+          </div>
+          <div class="outline-preview-wrap">
+            <div class="outline-pane-label">层级预览</div>
+            <div id="outlinePreview" class="outline-preview"></div>
+          </div>
+        </div>
+      </section>
+      <section id="mindPanel" class="mind-panel">
+        <div class="mind-tools">
+          <button type="button" data-mind="child" title="添加子节点（Tab）">＋子节点</button>
+          <button type="button" data-mind="sibling" title="添加同级节点（Enter）">＋同级</button>
+          <button type="button" data-mind="edit" title="编辑节点（F2 / 双击）">编辑</button>
+          <button type="button" data-mind="delete" class="danger" title="删除节点（Delete）">删除</button>
+          <span class="mind-tool-sep"></span>
+          <button type="button" data-mind="up" title="上移同级">↑</button>
+          <button type="button" data-mind="down" title="下移同级">↓</button>
+          <button type="button" data-mind="collapse" title="折叠或展开子节点">折叠</button>
+          <span class="mind-tool-sep"></span>
+          <button type="button" data-mind="zoomout" title="缩小">−</button>
+          <button type="button" data-mind="zoomreset" title="恢复 100%">100%</button>
+          <button type="button" data-mind="zoomin" title="放大">＋</button>
+        </div>
+        <div id="mindCanvas" class="mind-canvas"></div>
+      </section>
+    </main>
+    <footer id="mindAttachments" class="mind-attachments" hidden>
+      <div class="mind-attach-list"></div>
+    </footer>
+  </div>
+  <script src="mind-window.js"></script>
+</body>
+</html>
