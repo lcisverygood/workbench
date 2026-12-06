@@ -38,7 +38,7 @@
 2. 安装后从桌面快捷方式启动即可，无需安装 Node.js 或其他环境
 3. Windows 可能提示"未知发布者"，点击"更多信息 → 仍要运行"即可（应用未做代码签名）
 
-也可以用免安装版 `Workbench-1.0.0-Portable.exe`，双击直接运行。
+更新时直接双击新版本安装包，按提示覆盖安装即可，原有数据不会丢失。
 
 ## 数据存储
 
@@ -51,7 +51,7 @@
 ```bash
 npm install
 npm start          # 启动开发版
-npm run dist       # 打包生成安装包与便携版到 dist/
+npm run dist       # 打包生成 Windows 安装包到 dist/
 ```
 
 开发版的数据在 `%APPDATA%\workbench`，与打包版相互隔离。
