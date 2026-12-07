@@ -164,6 +164,14 @@
     return Math.min(210, Math.max(92, String(text).length * 14 + 28));
   }
 
+  // 从当前主题的 CSS 变量取色，深浅切换时节点随之重绘
+  function cssVar(name, fallback) {
+    try {
+      var value = getComputedStyle(document.body).getPropertyValue(name).trim();
+      return value || fallback;
+    } catch (e) { return fallback; }
+  }
+
   function edgePath(x1, y1, x2, y2) {
     const mid = (x1 + x2) / 2;
     return 'M ' + x1 + ' ' + y1 + ' C ' + mid + ' ' + y1 + ', ' + mid + ' ' + y2 + ', ' + x2 + ' ' + y2;
@@ -182,7 +190,7 @@
         const y1 = node.y;
         const x2 = child.x;
         const y2 = child.y;
-        edges.push('<path class="mind-edge" data-from="' + esc(node._path) + '" data-to="' + esc(child._path) + '" d="' + edgePath(x1, y1, x2, y2) + '" fill="none" stroke="#9db9ef" stroke-width="1.6"/>');
+        edges.push('<path class="mind-edge" data-from="' + esc(node._path) + '" data-to="' + esc(child._path) + '" d="' + edgePath(x1, y1, x2, y2) + '" fill="none" stroke="' + cssVar('--mind-edge', '#9db9ef') + '" stroke-width="1.6"/>');
         walk(child);
       });
     }
@@ -192,14 +200,14 @@
       const w = boxWidth(node.text);
       const isRoot = index === 0;
       const selected = node._path === selectedPath;
-      const fill = isRoot ? '#5b8def' : (selected ? '#e8f0ff' : '#fff');
-      const stroke = selected ? '#5b8def' : (isRoot ? '#5b8def' : '#cbd8ea');
-      const color = isRoot ? '#fff' : '#334155';
+      const fill = isRoot ? cssVar('--accent', '#5b8def') : (selected ? cssVar('--mind-node-sel', '#e8f0ff') : cssVar('--mind-node-bg', '#fff'));
+      const stroke = selected ? cssVar('--accent', '#5b8def') : (isRoot ? cssVar('--accent', '#5b8def') : cssVar('--mind-node-stroke', '#cbd8ea'));
+      const color = isRoot ? '#fff' : cssVar('--mind-node-text', '#334155');
       const label = String(node.text).length > 16 ? String(node.text).slice(0, 15) + '…' : node.text;
       const toggle = node.children.length
         ? '<g class="mind-toggle" data-toggle="' + esc(node._path) + '">' +
-            '<circle cx="' + (node.x - 10) + '" cy="' + node.y + '" r="8" fill="#fff" stroke="#9db9ef"/>' +
-            '<text x="' + (node.x - 10) + '" y="' + (node.y + 4) + '" text-anchor="middle" font-size="11" fill="#5b8def">' +
+            '<circle cx="' + (node.x - 10) + '" cy="' + node.y + '" r="8" fill="' + cssVar('--mind-node-bg', '#fff') + '" stroke="' + cssVar('--mind-edge', '#9db9ef') + '"/>' +
+            '<text x="' + (node.x - 10) + '" y="' + (node.y + 4) + '" text-anchor="middle" font-size="11" fill="' + cssVar('--accent', '#5b8def') + '">' +
             (node._folded ? '+' : '−') + '</text></g>'
         : '';
       return '<g class="mind-node' + (selected ? ' selected' : '') + '" data-node="' + esc(node._path) + '">' +
@@ -617,6 +625,12 @@
     clearTimeout(saveTimer);
     pushUpdate({ title: titleInput.value, outline: outlineInput.value, view: currentView, attachments: attachments });
     if (api && noteId) api.close(noteId);
+  });
+
+  // 主题跟随主窗口切换：节点 SVG 颜色需重绘才会更新
+  window.addEventListener('window-theme-change', function () {
+    if (currentView === 'mind') renderMind();
+    renderOutlinePreview();
   });
 
   if (api) {

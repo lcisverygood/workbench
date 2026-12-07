@@ -50,7 +50,7 @@ function createWindow() {
     height: 900,
     minWidth: 880,
     minHeight: 560,
-    backgroundColor: '#f4f6f9',
+    backgroundColor: '#eef2f9',
     title: 'Workbench',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -119,7 +119,7 @@ ipcMain.handle('note:openWindow', async function (_event, note) {
     movable: true,
     skipTaskbar: true,
     alwaysOnTop: note.pinned !== false,
-    backgroundColor: '#fffdf2',
+    backgroundColor: '#eef2f9',
     title: '备注',
     webPreferences: {
       preload: NOTE_PRELOAD,
@@ -155,7 +155,7 @@ ipcMain.handle('mind:openWindow', async function (_event, note) {
     height: 660,
     minWidth: 640,
     minHeight: 420,
-    backgroundColor: '#f7f9fc',
+    backgroundColor: '#eef2f9',
     title: note.title || '思维导图',
     webPreferences: {
       preload: MIND_PRELOAD,

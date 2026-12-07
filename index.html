@@ -5,13 +5,31 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Workbench</title>
   <link rel="stylesheet" href="styles.css">
+  <!-- 液态玻璃主题：删除本行即可回到原浅色风格 -->
+  <link rel="stylesheet" href="glass-theme.css">
 </head>
 <body>
+  <!-- 液态折射滤镜：仅用于背景光晕，产生弯曲流动感 -->
+  <svg width="0" height="0" style="position:absolute;pointer-events:none" aria-hidden="true">
+    <defs>
+      <filter id="liquid-refract" x="-20%" y="-20%" width="140%" height="140%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.012 0.018" numOctaves="2" seed="3" result="noise">
+          <animate attributeName="baseFrequency" dur="24s" values="0.012 0.018;0.016 0.011;0.012 0.018" repeatCount="indefinite"/>
+        </feTurbulence>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="26" xChannelSelector="R" yChannelSelector="G"/>
+      </filter>
+    </defs>
+  </svg>
+
   <div id="app" class="app">
     <aside class="dock">
       <div class="dock-brand" title="工作台">W</div>
       <nav id="dockList" class="dock-list"></nav>
       <div class="dock-spacer"></div>
+      <button id="themeToggle" class="theme-toggle" title="切换深色/浅色主题">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
       <button id="dockHelp" class="dock-help" title="使用提示">?</button>
     </aside>
 
@@ -59,6 +77,8 @@
 
   <div id="toast" class="toast" hidden></div>
 
+  <script src="theme.js"></script>
+  <script src="spotlight.js"></script>
   <script src="renderer.js"></script>
 </body>
 </html>

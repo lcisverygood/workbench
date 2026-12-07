@@ -2,7 +2,7 @@ node_modules/
 dist/
 output/
 state.json
-initial-state.json.bak
+*.bak*
 __test_tmp__/
 __test__/
 __search_test__/
