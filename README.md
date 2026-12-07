@@ -54,7 +54,23 @@ npm start          # 启动开发版
 npm run dist       # 打包生成 Windows 安装包到 dist/
 ```
 
-开发版的数据在 `%APPDATA%\workbench`，与打包版相互隔离。
+Windows 开发版的数据在 `%APPDATA%\workbench`，与打包版相互隔离。
+
+### 在 macOS 上开发
+
+应用本体已做跨平台适配，可以在 Mac 上开发并运行看效果：
+
+```bash
+npm install        # Mac 上会安装 macOS 版 Electron
+npm start          # 启动，界面与 Windows 一致
+```
+
+- 文件路径处理已兼容 macOS 的 `/` 与 Windows 的 `\`，文件拖入、打开、改名重连都正常
+- 数据存在 `~/Library/Application Support/Workbench`，与 Windows 版互不干扰
+- 打包脚本 `npm run dist` 产出的是 Windows 安装包；如需 Mac 版（.dmg）要另外配置构建目标
+- 注意：`启动工作台.bat` 是 Windows 专用启动脚本，Mac 上用 `npm start` 即可
+
+两台电脑交替开发时，改完先 `git push`，到另一台先 `git pull`，代码即可保持同步。
 
 ## 版本
 

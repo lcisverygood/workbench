@@ -162,10 +162,16 @@
     return parts.pop() || '';
   }
 
+  function pathSep(p) {
+    return String(p || '').indexOf('/') >= 0 ? '/' : '\\';
+  }
+
   function dirName(p) {
-    const parts = String(p || '').replace(/[\\/]+$/, '').split(/[\\/]/);
-    parts.pop();
-    return parts.join('\\');
+    const text = String(p || '').replace(/[\\/]+$/, '');
+    const match = text.match(/^(.*)[\\/][^\\/]*$/);
+    if (!match) return '';
+    const head = match[1];
+    return head.replace(/[\\/]+$/, '') || (pathSep(text) === '/' ? '/' : '');
   }
 
   function formatSize(bytes) {
@@ -1029,7 +1035,7 @@
   function joinFilePath(dir, name) {
     const clean = String(name || '').trim();
     if (!dir) return clean;
-    return String(dir).replace(/[\\/]+$/, '') + '\\' + clean;
+    return String(dir).replace(/[\\/]+$/, '') + pathSep(dir) + clean;
   }
 
   function fileExtension(name) {
