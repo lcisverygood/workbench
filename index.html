@@ -39,6 +39,19 @@
           <h1 id="viewTitle">文件</h1>
           <span id="viewSubtitle" class="subtitle">拖入文件，双击打开</span>
         </div>
+        <div class="topbar-center">
+          <div class="inspiration">
+            <span class="inspiration-mark">✦</span>
+            <div id="inspirationViewport" class="inspiration-viewport">
+              <div id="inspirationTrack" class="inspiration-track"></div>
+            </div>
+          </div>
+          <div class="china-clock" title="中国时间 (UTC+8)">
+            <span id="chinaDate" class="china-date"></span>
+            <span id="chinaWeek" class="china-week"></span>
+            <span id="chinaTime" class="china-time"></span>
+          </div>
+        </div>
         <div class="topbar-right">
           <button id="addRegionBtn" class="primary-btn"><span class="plus">＋</span> 添加分区</button>
           <button id="addTodoBtn" class="primary-btn primary-btn-soft" hidden><span class="plus">＋</span> 添加待办</button>
@@ -79,6 +92,9 @@
 
   <script src="theme.js"></script>
   <script src="spotlight.js"></script>
+  <script src="inspiration.js"></script>
   <script src="renderer.js"></script>
+  <!-- Dock 液态高亮胶囊：删除本行即可回退（无需改动 renderer.js） -->
+  <script src="dock-pill.js"></script>
 </body>
 </html>

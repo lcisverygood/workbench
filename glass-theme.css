@@ -653,3 +653,323 @@ body[data-theme="light"] .theme-toggle .icon-moon { display: none; }
 ::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); background-clip: padding-box; }
 
 ::selection { background: var(--accent-soft); color: var(--text); }
+
+/* ============================================================
+   v3 增强：折射 / 字体渲染
+   本段可整体删除，不影响原有液态玻璃主题与边缘追光
+   ============================================================ */
+
+/* 1. 字体渲染：更接近 Apple 的细腻字重 */
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  letter-spacing: -0.01em;
+}
+
+/* 2. 背景光晕真正折射：接上 index.html 已定义但此前未启用的 SVG 位移滤镜 */
+.app::after { filter: url(#liquid-refract); }
+
+/* 3. 护眼浅色：暖米白低蓝光，替代原冷蓝白，长时间看更柔和 */
+body[data-theme="light"] {
+  --bg-base: #f2efe6;
+  --bg-grad-1: #f9f7f1;
+  --bg-grad-2: #ece9de;
+  --bg-grad-3: #f5f2ea;
+  --glow-blue: rgba(205, 175, 115, 0.17);
+  --glow-teal: rgba(130, 175, 145, 0.12);
+  --glow-purple: rgba(190, 155, 165, 0.10);
+  --glow-layer: rgba(200, 175, 130, 0.09), rgba(180, 150, 175, 0.07);
+  --glass-tint: rgba(255, 253, 247, 0.55);
+  --glass-tint-strong: rgba(255, 253, 247, 0.72);
+  --glass-border: rgba(255, 255, 252, 0.9);
+  --glass-highlight: rgba(255, 255, 252, 0.95);
+  --topbar-grad-1: rgba(255, 253, 247, 0.75);
+  --topbar-grad-2: rgba(250, 247, 240, 0.45);
+  --dock-grad-1: rgba(255, 253, 247, 0.78);
+  --dock-grad-2: rgba(250, 247, 240, 0.50);
+  --leaf-grad-1: rgba(255, 253, 247, 0.68);
+  --leaf-grad-2: rgba(252, 249, 242, 0.38);
+  --hover-bg: rgba(255, 253, 247, 0.7);
+  --input-bg: rgba(255, 253, 247, 0.72);
+  --input-focus-bg: rgba(255, 254, 250, 0.95);
+  --modal-grad-1: rgba(255, 253, 248, 0.96);
+  --modal-grad-2: rgba(246, 242, 234, 0.97);
+  --edge-line: rgba(255, 255, 252, 0.95);
+}
+
+/* ============================================================
+   v4：顶部激励语 + 中国时钟（删除 index.html 中 inspiration.js 与 .topbar-center 即可移除）
+   ============================================================ */
+.topbar-center {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 0 20px;
+}
+.inspiration {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.inspiration-mark {
+  color: var(--accent);
+  font-size: 15px;
+  opacity: 0.7;
+  flex: none;
+}
+.inspiration-viewport {
+  width: 300px;
+  flex: 0 0 300px;
+  height: 26px;
+  overflow: hidden;
+  position: relative;
+  line-height: 26px;
+}
+.inspiration-track {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.inspiration-line {
+  position: absolute;
+  inset: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  color: var(--secondary-text);
+  letter-spacing: 0.4px;
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.7s ease;
+}
+.inspiration-line.inspiration-enter { transform: translateY(110%); opacity: 0; }
+.inspiration-line.inspiration-leave { transform: translateY(-110%); opacity: 0; }
+
+.china-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 9px;
+  flex: none;
+  padding-left: 22px;
+  border-left: 1px solid var(--glass-border-soft);
+  white-space: nowrap;
+}
+.china-date { font-size: 12px; color: var(--muted); }
+.china-week { font-size: 12px; color: var(--muted); }
+.china-time {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--heading);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.5px;
+}
+@media (max-width: 1100px) {
+  .china-date { display: none; }
+  .topbar-center { gap: 16px; padding: 0 10px; }
+}
+@media (max-width: 900px) {
+  .inspiration { display: none; }
+}
+
+/* ============================================================
+   v5：鼠标跟随光团改为中性白光并提亮（删除本段即可回退蓝紫光）
+   只影响卡片表面光斑与边缘追光，不动背景光晕与主题配色
+   ============================================================ */
+:root, body[data-theme="dark"] {
+  --surface-reflect: rgba(255, 255, 255, 0.16);
+  --edge-glow-near: rgba(255, 255, 255, 0.98);
+  --edge-glow-mid: rgba(255, 255, 255, 0.32);
+}
+body[data-theme="light"] {
+  --surface-reflect: rgba(255, 255, 255, 0.62);
+  --edge-glow-near: rgba(255, 255, 255, 1);
+  --edge-glow-mid: rgba(255, 255, 255, 0.5);
+}
+
+/* ============================================================
+   v6：玻璃风底座（按参考图改造，仅浅色主题；删除本段即可回退）
+   背景暖桃/灰粉/浅杏渐变 + 白色光弧；卡片磨砂玻璃参数；铜色强调
+   ============================================================ */
+body[data-theme="light"] {
+  --accent: #b6724b;
+  --accent-strong: #a35f3a;
+  --accent-soft: rgba(182, 114, 75, 0.16);
+  --radius: 24px;
+  --glass-shadow: 0 18px 46px rgba(126, 88, 68, 0.18), 0 3px 10px rgba(126, 88, 68, 0.08);
+  --overlay-shadow: 0 14px 34px rgba(126, 88, 68, 0.22);
+  --glass-tint: rgba(255, 252, 248, 0.55);
+  --glass-tint-strong: rgba(255, 252, 248, 0.72);
+  --glass-border: rgba(255, 255, 252, 0.92);
+  --glass-highlight: rgba(255, 255, 255, 0.96);
+  --leaf-grad-1: rgba(255, 253, 250, 0.62);
+  --leaf-grad-2: rgba(255, 251, 246, 0.46);
+  --glass-border-soft: rgba(160, 130, 112, 0.20);
+  --hover-border: rgba(255, 255, 252, 0.95);
+}
+
+/* 暖桃→灰粉→浅杏 的晚霞渐变，叠两道白色半透明光弧 */
+body[data-theme="light"] .app {
+  background:
+    radial-gradient(ellipse 60% 46% at 6% 2%, rgba(255, 246, 236, 0.62) 0%, transparent 62%),
+    radial-gradient(ellipse 52% 44% at 94% 96%, rgba(255, 250, 242, 0.58) 0%, transparent 64%),
+    linear-gradient(158deg, #e4c0a6 0%, #d4b8ac 48%, #ebd7cc 100%);
+  background-size: 130% 130%, 130% 130%, 100% 100%;
+  animation: bg-flow 30s ease-in-out infinite alternate;
+}
+body[data-theme="light"] .app::after {
+  background:
+    radial-gradient(ellipse 46% 16% at 22% 78%, rgba(255, 255, 255, 0.50) 0%, transparent 70%),
+    radial-gradient(ellipse 42% 15% at 80% 20%, rgba(255, 255, 255, 0.44) 0%, transparent 70%);
+  animation: blob-drift-c 34s ease-in-out infinite alternate;
+}
+
+/* 卡片：半透明磨砂玻璃 blur(28px) saturate(140%)，1px 描边、顶部高光、24px 圆角、柔阴影 */
+body[data-theme="light"] .leaf {
+  background: linear-gradient(160deg, rgba(255, 253, 250, 0.60), rgba(255, 251, 246, 0.45));
+  -webkit-backdrop-filter: blur(28px) saturate(140%);
+  backdrop-filter: blur(28px) saturate(140%);
+  border: 1px solid rgba(255, 255, 252, 0.9);
+  border-radius: 24px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), var(--glass-shadow);
+}
+body[data-theme="light"] .leaf::before {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.98), transparent);
+  height: 1px;
+}
+/* 分区内部模块再叠一层玻璃，形成主面板→模块的双层层级 */
+body[data-theme="light"] .file-row,
+body[data-theme="light"] .todo-row,
+body[data-theme="light"] .note-row,
+body[data-theme="light"] .script-row {
+  background: rgba(255, 255, 255, 0.30);
+  -webkit-backdrop-filter: blur(12px) saturate(130%);
+  backdrop-filter: blur(12px) saturate(130%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+}
+
+/* 几何无衬线字体栈 + 等宽数字（未安装时回退系统字体，不破坏现有观感） */
+body[data-theme="light"] {
+  font-family: "Plus Jakarta Sans", "Manrope", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+body[data-theme="light"] .leaf-count,
+body[data-theme="light"] .china-time,
+body[data-theme="light"] .stat-num,
+body[data-theme="light"] .count {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* ============================================================
+   v7：单层玻璃 —— dock 独立玻璃条直接浮在铺满的晚霞背景上（无外层大底座，可整段删除回退）
+   仅两层：dock 玻璃条 + 磨砂卡片；背景铺满整个窗口
+   ============================================================ */
+/* 背景铺满整个窗口，只留少量边距让 dock 与卡片浮在背景上 */
+.app { padding: 12px; gap: 14px; }
+
+/* 唯一的玻璃条：dock 圆角玻璃，直接浮在背景上 */
+.dock {
+  border-radius: 22px;
+  border: 1px solid var(--glass-border, rgba(255, 255, 255, 0.9));
+  box-shadow: inset 0 1px 0 var(--glass-highlight, rgba(255, 255, 255, 0.95)),
+              0 14px 34px rgba(90, 70, 60, 0.20);
+  overflow: hidden;
+}
+body[data-theme="dark"] .dock { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 14px 34px rgba(0, 0, 0, 0.4); }
+
+/* topbar 背景透明，直接融入铺满的渐变背景 */
+.topbar { background: transparent; border-bottom-color: var(--glass-border-soft); }
+
+/* ============================================================
+   v8：柔化顶部 —— 去掉突兀横线、压低偏橙红色带（可整段删除回退）
+   ============================================================ */
+/* 顶栏：去掉底部横线与高光线，背景完全透明，与下方主内容区融为同一层渐变、无色界 */
+.topbar {
+  border-bottom-color: transparent;
+  box-shadow: none;
+  background: transparent;
+}
+/* 卡片头部：去掉分隔横线，靠留白自然分区 */
+.leaf-header { border-bottom-color: transparent; }
+
+/* ============================================================
+   v9：时钟文字改黑 + dock/卡片玻璃调深（仅浅色主题，可整段删除回退）
+   ============================================================ */
+/* 时钟：日期 / 星期 / 时间统一改成黑色 */
+body[data-theme="light"] .china-date,
+body[data-theme="light"] .china-week,
+body[data-theme="light"] .china-time {
+  color: #111111;
+}
+/* dock 玻璃底：由近白调成稍深的暖灰棕，与晚霞背景协调 */
+body[data-theme="light"] {
+  --dock-grad-1: rgba(232, 216, 204, 0.82);
+  --dock-grad-2: rgba(220, 201, 186, 0.58);
+}
+/* 分区卡片：近白渐变改成稍深的暖色玻璃 */
+body[data-theme="light"] .leaf {
+  background: linear-gradient(160deg, rgba(236, 220, 208, 0.62), rgba(226, 208, 194, 0.48));
+}
+/* 分区内部行：同步加深一点 */
+body[data-theme="light"] .file-row,
+body[data-theme="light"] .todo-row,
+body[data-theme="light"] .note-row,
+body[data-theme="light"] .script-row {
+  background: rgba(214, 194, 178, 0.32);
+}
+
+/* ============================================================
+   v10：顶栏做成与 dock 同款圆角玻璃条（可整段删除回退）
+   ============================================================ */
+.topbar {
+  background: linear-gradient(180deg, var(--dock-grad-1), var(--dock-grad-2));
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--glass-border);
+  border-radius: 22px;
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 14px 34px rgba(90, 70, 60, 0.20);
+  margin-bottom: 14px;
+}
+body[data-theme="dark"] .topbar {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 14px 34px rgba(0, 0, 0, 0.4);
+}
+
+/* ============================================================
+   v11：顶栏回归无样式、仅时钟区域保留玻璃胶囊突出（可整段删除回退）
+   ============================================================ */
+/* 顶栏整条：取消玻璃条，透明直接显示在顶部 */
+.topbar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  margin-bottom: 0;
+}
+/* 深色下需同等优先级覆盖 v10 的 topbar 阴影，否则残留方框 */
+body[data-theme="dark"] .topbar {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  margin-bottom: 0;
+}
+/* 时钟区域：做成一枚独立玻璃胶囊，以示突出 */
+.china-clock {
+  gap: 9px;
+  padding: 7px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  background: linear-gradient(180deg, var(--dock-grad-1), var(--dock-grad-2));
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  backdrop-filter: blur(22px) saturate(160%);
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 8px 22px rgba(90, 70, 60, 0.18);
+}
+body[data-theme="dark"] .china-clock {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 22px rgba(0, 0, 0, 0.4);
+}

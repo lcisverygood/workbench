@@ -10,3 +10,7 @@ __gui_test__/
 __pkg_test__/
 *.log
 .DS_Store
+
+# 预览截图
+__preview/
+*.png

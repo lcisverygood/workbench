@@ -3547,7 +3547,6 @@
       '<div class="leaf-title-wrap">' +
         '<span class="leaf-dot"></span>' +
         '<input class="leaf-name" value="' + escapeHtml(leaf.name) + '" readonly title="双击重命名">' +
-        '<span class="leaf-count">' + leaf.scripts.length + '</span>' +
       '</div>' +
       '<div class="leaf-actions">' +
         (leaf.hidden ? '<span class="fixed-badge">已隐藏</span>' : '') +

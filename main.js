@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, screen, Menu } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -50,7 +50,7 @@ function createWindow() {
     height: 900,
     minWidth: 880,
     minHeight: 560,
-    backgroundColor: '#eef2f9',
+    backgroundColor: '#f2efe6',
     title: 'Workbench',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -119,7 +119,7 @@ ipcMain.handle('note:openWindow', async function (_event, note) {
     movable: true,
     skipTaskbar: true,
     alwaysOnTop: note.pinned !== false,
-    backgroundColor: '#eef2f9',
+    backgroundColor: '#f2efe6',
     title: '备注',
     webPreferences: {
       preload: NOTE_PRELOAD,
@@ -155,7 +155,7 @@ ipcMain.handle('mind:openWindow', async function (_event, note) {
     height: 660,
     minWidth: 640,
     minHeight: 420,
-    backgroundColor: '#eef2f9',
+    backgroundColor: '#f2efe6',
     title: note.title || '思维导图',
     webPreferences: {
       preload: MIND_PRELOAD,
@@ -181,7 +181,7 @@ ipcMain.on('note:update', function (event, payload) {
 ipcMain.on('note:toggle-pin', function (event, id) {
   const win = findNoteWindow(id);
   if (!win) return;
-  const pinned = !win.getAlwaysOnTop();
+  const pinned = !win.isAlwaysOnTop();
   win.setAlwaysOnTop(pinned);
   event.sender.send('note:pin-state', { pinned: pinned });
   sendToMainWindow('note:window-update', { id: id, pinned: pinned });
@@ -528,6 +528,7 @@ ipcMain.handle('state:save', async (_event, state) => {
 });
 
 app.whenReady().then(function () {
+  Menu.setApplicationMenu(null);
   migrateLegacyData();
   createWindow();
 });
