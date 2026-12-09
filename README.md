@@ -34,7 +34,7 @@
 
 ## 安装与使用
 
-1. 下载 `Workbench-1.0.0-Setup.exe`，双击安装
+1. 从 [Releases 页面](https://github.com/lcisverygood/workbench/releases/latest) 下载最新版安装包（当前为 `Workbench-1.1.0-Setup.exe`），双击安装
 2. 安装后从桌面快捷方式启动即可，无需安装 Node.js 或其他环境
 3. Windows 可能提示"未知发布者"，点击"更多信息 → 仍要运行"即可（应用未做代码签名）
 
@@ -74,4 +74,5 @@ npm start          # 启动，界面与 Windows 一致
 
 ## 版本
 
+- 1.1.0 — 界面与体验升级：移除 Electron 默认菜单栏；Apple 风格玻璃质感与护眼暖米白主题；顶部随机激励语与中国时钟；Dock 液态玻璃胶囊动效；修复钉桌面报错、深色主题顶栏残留方框等问题
 - 1.0.0 — 四个 Dock（文件 / 待办 / 备注 / 脚本）完整功能
