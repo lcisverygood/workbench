@@ -11,6 +11,7 @@
   var searchQuery = '';
   var dragTabId = null;
   var dragRowId = null;
+  var dragRowIds = null; // 本次拖拽涉及的行 id 集合（支持批量跨标签移动）
   var selectedRowIds = new Set();
   var copyTimer = null;
   var gapPopover = null;
@@ -288,29 +289,33 @@
     setTimeout(function () { input.focus(); input.select(); }, 0);
   }
 
-  /* 把一行从当前标签页移动到目标标签页（按列标题匹配单元格） */
-  function moveRowToTab(rowId, targetTab) {
+  /* 把一批行从当前标签页移动到目标标签页（按列标题匹配单元格） */
+  function moveRowsToTab(rowIds, targetTab) {
     var sourceTab = activeTab();
     if (!sourceTab || sourceTab.id === targetTab.id) return;
-    var idx = sourceTab.rows.findIndex(function (r) { return r.id === rowId; });
-    if (idx < 0) return;
-    var moved = sourceTab.rows.splice(idx, 1)[0];
-    // 按标题建索引：目标列 ← 源列同标题的值
-    var valueByTitle = {};
-    sourceTab.columns.forEach(function (col) {
-      valueByTitle[col.title] = escapeText(moved.cells[col.id]);
+    var idSet = new Set(rowIds);
+    var movedRows = sourceTab.rows.filter(function (r) { return idSet.has(r.id); });
+    if (!movedRows.length) return;
+    // 从源标签移除
+    sourceTab.rows = sourceTab.rows.filter(function (r) { return !idSet.has(r.id); });
+    // 逐行按标题映射到目标列
+    movedRows.forEach(function (moved) {
+      var valueByTitle = {};
+      sourceTab.columns.forEach(function (col) {
+        valueByTitle[col.title] = escapeText(moved.cells[col.id]);
+      });
+      var cells = {};
+      targetTab.columns.forEach(function (col) {
+        cells[col.id] = (valueByTitle[col.title] != null ? valueByTitle[col.title] : '');
+      });
+      targetTab.rows.push({ id: moved.id, cells: cells });
     });
-    var cells = {};
-    targetTab.columns.forEach(function (col) {
-      cells[col.id] = (valueByTitle[col.title] != null ? valueByTitle[col.title] : '');
-    });
-    targetTab.rows.push({ id: rowId, cells: cells });
     state.workbook.activeTabId = targetTab.id;
     searchQuery = '';
     selectedRowIds.clear();
     persist();
     rerender();
-    toast('已移动 1 行到「' + targetTab.name + '」');
+    toast('已移动 ' + movedRows.length + ' 行到「' + targetTab.name + '」');
   }
 
   function rerender() {
@@ -403,7 +408,7 @@
         document.querySelectorAll('.wb-tab').forEach(function (node) { node.classList.remove('drag-over'); });
       });
       el.addEventListener('dragover', function (event) {
-        // 标签排序 或 行跨标签移动，都允许 drop
+        // 标签排序 或 行跨标签移动（含批量），都允许 drop
         if (dragTabId === tab.id) return;
         if (!dragTabId && !dragRowId) return;
         event.preventDefault();
@@ -413,10 +418,12 @@
       el.addEventListener('drop', function (event) {
         event.preventDefault();
         el.classList.remove('drag-over');
-        // 情况一：拖的是「行」→ 移动到本标签页
+        // 情况一：拖的是「行」（单选或批量勾选）→ 移动到本标签页
         if (dragRowId) {
-          moveRowToTab(dragRowId, tab);
+          var ids = (dragRowIds && dragRowIds.length) ? dragRowIds : [dragRowId];
+          moveRowsToTab(ids, tab);
           dragRowId = null;
+          dragRowIds = null;
           return;
         }
         // 情况二：拖的是「标签页」→ 排序
@@ -787,6 +794,12 @@
       checkTd.appendChild(check);
       checkTd.addEventListener('dragstart', function (event) {
         dragRowId = row.id;
+        // 若拖的是已选中行且选中多于 1 行，则整组一起拖（批量跨标签移动）
+        if (selectedRowIds.has(row.id) && selectedRowIds.size > 1) {
+          dragRowIds = Array.from(selectedRowIds);
+        } else {
+          dragRowIds = [row.id];
+        }
         checkTd.classList.add('dragging');
         if (event.dataTransfer) {
           event.dataTransfer.effectAllowed = 'move';
@@ -795,8 +808,10 @@
       });
       checkTd.addEventListener('dragend', function () {
         dragRowId = null;
+        dragRowIds = null;
         checkTd.classList.remove('dragging');
         document.querySelectorAll('.wb-table tbody tr').forEach(function (node) { node.classList.remove('drag-over'); });
+        document.querySelectorAll('.wb-tab').forEach(function (node) { node.classList.remove('drag-over'); });
       });
       tr.addEventListener('dragover', function (event) {
         if (!dragRowId || dragRowId === row.id) return;
