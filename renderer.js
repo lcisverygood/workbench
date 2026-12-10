@@ -24,10 +24,12 @@
     note: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v12l-5 6H5z"/><path d="M19 15h-5v6"/><path d="M8 8h8M8 12h5"/></svg>',
     script: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l-5 8 5 8M16 4l5 8-5 8"/><path d="M14 3l-4 18"/></svg>',
     play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>',
-    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 14v7"/></svg>'
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 14v7"/></svg>',
+    workbook: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg>'
   };
 
   const DOCK_ITEMS = [
+    { id: 'workbook', label: '工作簿', icon: ICONS.workbook },
     { id: 'files', label: '文件', icon: ICONS.folder },
     { id: 'todo', label: '待办', icon: ICONS.checklist },
     { id: 'notes', label: '备注', icon: ICONS.note },
@@ -290,7 +292,7 @@
     if (activeDock === 'files') state.activeLeafId = activeLeafId;
     else if (activeDock === 'notes') state.activeNoteLeafId = activeLeafId;
     else if (activeDock === 'scripts') state.activeScriptLeafId = activeLeafId;
-    else state.activeTodoLeafId = activeLeafId;
+    else if (activeDock === 'todo') state.activeTodoLeafId = activeLeafId;
     Promise.resolve(api.saveState(state))
       .then(function (result) {
         if (result && result.ok === false) toast('保存失败：' + result.error);
@@ -514,13 +516,15 @@
         if (activeDock === 'files') state.activeLeafId = activeLeafId;
         else if (activeDock === 'notes') state.activeNoteLeafId = activeLeafId;
         else if (activeDock === 'scripts') state.activeScriptLeafId = activeLeafId;
-        else state.activeTodoLeafId = activeLeafId;
+        else if (activeDock === 'todo') state.activeTodoLeafId = activeLeafId;
         exitBulkMode();
         exitFileBulkMode();
         exitScriptBulkMode();
         exitNoteBulkMode();
         activeDock = item.id;
-        if (activeDock === 'files') {
+        if (activeDock === 'workbook') {
+          // 工作簿无分区概念，保留上次离开时的分区状态即可
+        } else if (activeDock === 'files') {
           activeLeafId = findLeaf(state.root, state.activeLeafId) ? state.activeLeafId : firstLeafId(state.root);
         } else if (activeDock === 'notes') {
           activeLeafId = findLeaf(state.notes.customRoot, state.activeNoteLeafId)
@@ -540,21 +544,23 @@
   }
 
   function updateTopbar() {
+    const isWorkbook = activeDock === 'workbook';
     const isTodo = activeDock === 'todo';
     const isNotes = activeDock === 'notes';
     const isScripts = activeDock === 'scripts';
-    els.viewTitle.textContent = isScripts ? '脚本' : (isNotes ? '备注' : (isTodo ? '待办' : '文件'));
-    els.viewSubtitle.textContent = isScripts
-      ? '拖入 exe 脚本 · 点击运行在弹窗里拖文件处理'
-      : (isNotes ? '分区管理 · 文本钉桌面 · 搜索备注'
-        : (isTodo ? '勾选完成 · 拖拽排序 · 每周循环' : '拖入文件，双击打开'));
-    els.addRegionBtn.hidden = false;
-    els.addTodoBtn.hidden = !(isTodo || isNotes);
+    els.viewTitle.textContent = isWorkbook ? '工作簿' : (isScripts ? '脚本' : (isNotes ? '备注' : (isTodo ? '待办' : '文件')));
+    els.viewSubtitle.textContent = isWorkbook
+      ? '标签页分类 · 自定义纵列 · 单元格一键复制'
+      : (isScripts ? '拖入 exe 脚本 · 点击运行在弹窗里拖文件处理'
+        : (isNotes ? '分区管理 · 文本钉桌面 · 搜索备注'
+          : (isTodo ? '勾选完成 · 拖拽排序 · 每周循环' : '拖入文件，双击打开')));
+    els.addRegionBtn.hidden = isWorkbook;
+    els.addTodoBtn.hidden = isWorkbook || !(isTodo || isNotes);
     els.searchBtn.hidden = !isNotes;
     els.addTodoBtn.innerHTML = isNotes
       ? '<span class="plus">＋</span> 添加备注'
       : '<span class="plus">＋</span> 添加待办';
-    els.viewAllBtn.hidden = !(isTodo || isNotes || isScripts);
+    els.viewAllBtn.hidden = isWorkbook || !(isTodo || isNotes || isScripts);
     els.viewAllBtn.title = isScripts ? '管理脚本分区' : (isNotes ? '管理备注分区' : '查看全部待办');
   }
 
@@ -566,7 +572,14 @@
 
   function render() {
     els.workspace.innerHTML = '';
-    if (activeDock === 'files') els.workspace.appendChild(renderNode(state.root, 'files'));
+    if (activeDock === 'workbook') {
+      const WorkbookDock = window.WorkbookDock;
+      els.workspace.appendChild(WorkbookDock.render(state, {
+        save: save,
+        render: render,
+        toast: toast
+      }));
+    } else if (activeDock === 'files') els.workspace.appendChild(renderNode(state.root, 'files'));
     else if (activeDock === 'notes') els.workspace.appendChild(renderNoteView());
     else if (activeDock === 'scripts') els.workspace.appendChild(renderScriptView());
     else els.workspace.appendChild(renderTodoView());
@@ -3923,9 +3936,14 @@
     ensureTodoState();
     ensureNoteState();
     ensureScriptState();
+    if (window.WorkbookDock && typeof window.WorkbookDock.ensureState === 'function') {
+      window.WorkbookDock.ensureState(state);
+    }
     namingRoot = state.root;
-    activeDock = ['files', 'todo', 'notes', 'scripts'].indexOf(state.activeDock) >= 0 ? state.activeDock : 'files';
-    if (activeDock === 'files') {
+    activeDock = ['workbook', 'files', 'todo', 'notes', 'scripts'].indexOf(state.activeDock) >= 0 ? state.activeDock : 'files';
+    if (activeDock === 'workbook') {
+      // 工作簿无分区概念，activeLeafId 保持默认即可
+    } else if (activeDock === 'files') {
       activeLeafId = findLeaf(state.root, state.activeLeafId) ? state.activeLeafId : firstLeafId(state.root);
     } else if (activeDock === 'notes') {
       activeLeafId = findLeaf(state.notes.customRoot, state.activeNoteLeafId)
@@ -3946,6 +3964,7 @@
 
   els.closePopover.addEventListener('click', closePopover);
   els.addRegionBtn.addEventListener('click', function (event) {
+    if (activeDock === 'workbook') return;
     const root = currentRoot();
     openPopover(activeLeafId || firstLeafId(root), event.currentTarget);
   });
@@ -3971,7 +3990,9 @@
     openNoteSearchModal();
   });
   els.dockHelp.addEventListener('click', function () {
-    if (activeDock === 'notes') {
+    if (activeDock === 'workbook') {
+      toast('顶部标签可双击改名、拖动排序、点 × 删除；标签内可添加纵列/行，双击单元格编辑，悬停单元格点复制按钮，第 2 列有「改为今天」按钮。');
+    } else if (activeDock === 'notes') {
       toast('添加备注 → 选择纯文本或 WPS 文件；文本备注双击可钉到桌面，可拖动标题栏和调整右下角大小。');
     } else if (activeDock === 'scripts') {
       toast('把 exe 脚本拖进分区 → 在输入区拖入文件 → 点「运行」→ 输出区查看文本反馈和结果文件。');

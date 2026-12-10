@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="styles.css">
   <!-- 液态玻璃主题：删除本行即可回到原浅色风格 -->
   <link rel="stylesheet" href="glass-theme.css">
+  <!-- 工作簿 Dock 与 Dock 聚光灯：删除本行即可回退 -->
+  <link rel="stylesheet" href="workbook.css">
 </head>
 <body>
   <!-- 液态折射滤镜：仅用于背景光晕，产生弯曲流动感 -->
@@ -92,7 +94,11 @@
 
   <script src="theme.js"></script>
   <script src="spotlight.js"></script>
+  <script src="dock-spotlight.js"></script>
   <script src="inspiration.js"></script>
+  <!-- 工作簿 Dock：种子数据必须在 workbook.js 之前 -->
+  <script src="workbook-seed.js"></script>
+  <script src="workbook.js"></script>
   <script src="renderer.js"></script>
   <!-- Dock 液态高亮胶囊：删除本行即可回退（无需改动 renderer.js） -->
   <script src="dock-pill.js"></script>
