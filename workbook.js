@@ -331,19 +331,33 @@
     if (ctx && typeof ctx.toast === 'function') ctx.toast(message);
   }
 
-  /* 复制成功提示：标签栏右侧的方框 + 描边倒计时 */
+  /* 复制成功提示：右上角堆叠的方框 + 描边倒计时；新的在最上，旧的被往下顶 */
   function showCopyIndicator() {
-    var box = document.querySelector('.wb-copy-indicator');
-    if (!box) return;
-    box.hidden = false;
-    box.classList.remove('running');
-    void box.offsetWidth;
+    var stack = document.querySelector('.wb-copy-stack');
+    if (!stack) return;
+    var box = document.createElement('div');
+    box.className = 'wb-copy-indicator';
+    box.innerHTML =
+      '<svg viewBox="0 0 132 34" preserveAspectRatio="none">' +
+      '<rect class="wb-copy-frame" x="1" y="1" width="130" height="32" rx="8"/>' +
+      '<rect class="wb-copy-progress" x="1" y="1" width="130" height="32" rx="8" pathLength="100"/>' +
+      '</svg>' +
+      '<span class="wb-copy-indicator-text">已复制</span>';
+    // 新的插到最前（顶部），旧的自然被往下顶
+    stack.insertBefore(box, stack.firstChild);
+    void box.offsetWidth; // 触发进场动画
     box.classList.add('running');
-    clearTimeout(copyTimer);
+    // 最多同时保留 5 个，超出的立即清掉最旧的
+    while (stack.children.length > 5) stack.removeChild(stack.lastChild);
+
+    // 倒计时结束后播放退场动画，动画结束再移除节点
     copyTimer = setTimeout(function () {
-      box.hidden = true;
       box.classList.remove('running');
-    }, 2200);
+      box.classList.add('leaving');
+      setTimeout(function () {
+        if (box.parentNode) box.parentNode.removeChild(box);
+      }, 300);
+    }, 1200);
   }
 
   /* ---------- 标签页 ---------- */
@@ -468,19 +482,12 @@
     });
     tabsBar.appendChild(addBtn);
 
-    // 复制成功提示方框（图3红框位置：标签栏右侧）
-    var indicator = document.createElement('div');
-    indicator.className = 'wb-copy-indicator';
-    indicator.hidden = true;
-    indicator.innerHTML =
-      '<svg viewBox="0 0 132 34" preserveAspectRatio="none">' +
-      '<rect class="wb-copy-frame" x="1" y="1" width="130" height="32" rx="8"/>' +
-      '<rect class="wb-copy-progress" x="1" y="1" width="130" height="32" rx="8" pathLength="100"/>' +
-      '</svg>' +
-      '<span class="wb-copy-indicator-text">已复制</span>';
-    tabsBar.appendChild(indicator);
-
     wrapper.appendChild(tabsBar);
+
+    // 复制成功提示堆叠容器（图3红框位置：视图右上角），每次复制动态生成一个提示框
+    var stack = document.createElement('div');
+    stack.className = 'wb-copy-stack';
+    wrapper.appendChild(stack);
   }
 
   /* ---------- 间距设置弹层 ---------- */
