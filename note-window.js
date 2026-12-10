@@ -13,6 +13,18 @@
   let saveTimer = null;
   let currentBounds = { width: 320, height: 250 };
   let currentAttachments = [];
+  let isPinned = true;
+
+  // 置顶时把标题栏整体交给系统拖动：标题只读 + 事件穿透，避免误点输入框导致窗口拖不动
+  function applyPinState() {
+    document.body.classList.toggle('pinned', !!isPinned);
+    if (isPinned) {
+      titleInput.readOnly = true;
+      titleInput.blur();
+    } else {
+      titleInput.readOnly = false;
+    }
+  }
 
   function pushUpdate(patch) {
     if (!api || !noteId) return;
@@ -73,7 +85,9 @@
       noteId = note.id;
       titleInput.value = note.title || '文本备注';
       contentInput.value = note.content || '';
-      pinBtn.classList.toggle('active', note.pinned !== false);
+      isPinned = note.pinned !== false;
+      pinBtn.classList.toggle('active', isPinned);
+      applyPinState();
       currentBounds = {
         width: Number(note.width) || currentBounds.width,
         height: Number(note.height) || currentBounds.height
@@ -84,7 +98,9 @@
       currentBounds = bounds;
     });
     api.onPinState(function (data) {
-      pinBtn.classList.toggle('active', !!data.pinned);
+      isPinned = !!data.pinned;
+      pinBtn.classList.toggle('active', isPinned);
+      applyPinState();
     });
   }
 
@@ -131,4 +147,7 @@
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
   });
+
+  // 初始套用置顶状态（默认置顶 → 标题只读、标题栏可拖动）
+  applyPinState();
 })();

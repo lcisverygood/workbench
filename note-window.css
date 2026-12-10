@@ -94,3 +94,14 @@ body {
   border-bottom: 2px solid #c4a83f;
   border-radius: 1px;
 }
+
+/* 置顶时：标题设为只读并让鼠标事件穿透到可拖动的标题栏，避免误点输入框导致窗口拖不动 */
+body.pinned .note-bar { cursor: move; }
+body.pinned .note-title {
+  pointer-events: none;
+  -webkit-app-region: drag;
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: move;
+  color: var(--note-text, #6b5310);
+}
