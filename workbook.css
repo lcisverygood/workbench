@@ -48,10 +48,12 @@ body[data-theme="dark"] .dock-spotlight {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
   flex-wrap: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 8px 4px 12px;
+  /* 顶部留足空间，避免 active 标签 translateY(-3px) 上浮 + 阴影被 overflow 裁掉 */
+  padding: 16px 4px 12px;
   scrollbar-width: thin;
 }
 .wb-tab {
@@ -336,11 +338,16 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
 }
 .wb-check-col.dragging { opacity: 0.45; }
 
+/* 固定高度 + 行数截断：每行严格等高，内容多不撑开行；双击/展开看全文 */
 .wb-cell-text {
-  display: block;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   min-width: 120px;
   max-width: 460px;
-  min-height: 20px;
+  height: calc(1.45em * 3);
+  box-sizing: content-box;
   outline: none;
   white-space: pre-wrap;
   word-break: break-word;
@@ -348,8 +355,16 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
   border-radius: 6px;
   padding: 2px 4px;
   margin: -2px -4px;
+  cursor: text;
 }
-.wb-cell-text:focus { background: var(--input-focus-bg); box-shadow: 0 0 0 1px var(--accent); }
+.wb-cell-text:focus {
+  background: var(--input-focus-bg);
+  box-shadow: 0 0 0 1px var(--accent);
+  /* 编辑时展开显示全文，允许撑高当前行 */
+  display: block;
+  height: auto;
+  overflow: visible;
+}
 .wb-icon-btn {
   width: 22px; height: 22px;
   border-radius: 6px;
