@@ -5,13 +5,17 @@
 (function () {
   'use strict';
 
-  var SEED = window.WORKBENCH_WORKBOOK_SEED || null;
+  // 新安装的工作簿完全空白：不读取任何种子数据。
+  // workbook-seed.js 保留为历史备份（原 Excel「常用格式」），但不再注入 state。
   var state = null;
   var ctx = null;
   var searchQuery = '';
   var dragTabId = null;
+  var dragColId = null;  // 拖拽中的列 id（表头拖拽排序）
   var dragRowId = null;
   var dragRowIds = null; // 本次拖拽涉及的行 id 集合（支持批量跨标签移动）
+  var dragClientY = 0;   // 拖拽过程中鼠标的 Y 坐标（用于边缘自动滚动）
+  var autoScrollRaf = null;
   var selectedRowIds = new Set();
   var copyTimer = null;
   var gapPopover = null;
@@ -38,6 +42,12 @@
     return String(value == null ? '' : value);
   }
 
+  /* 行高 → 单元格可显示行数：基准 96px 显示 3 行，每多约 19px 多显示一行 */
+  function linesForHeight(extra) {
+    var e = (typeof extra === 'number') ? extra : 0;
+    return Math.max(1, Math.min(60, 3 + Math.round(e / 19)));
+  }
+
   /* 中国北京时间 mm/dd/yy */
   function todayCN() {
     try {
@@ -51,31 +61,14 @@
   }
 
   function buildSeed() {
+    // 全新安装只创建一个空标签页：无列、无行。
+    // 使用者点「添加纵列」后开始录入；不再预置任何历史数据。
     var tab = {
       id: newId('wb-tab'),
-      name: '常用格式',
+      name: '工作表1',
       columns: [],
       rows: []
     };
-    var titles = (SEED && SEED.columns) ? SEED.columns.slice() : ['日期 / Echo'];
-    titles.forEach(function (title) {
-      tab.columns.push({ id: newId('wb-col'), title: String(title) });
-    });
-    var seedRows = (SEED && SEED.rows) ? SEED.rows : [];
-    seedRows.forEach(function (record) {
-      var cells = {};
-      tab.columns.forEach(function (col, index) {
-        var value = record[col.title];
-        if (value == null) value = (record['__c' + index] != null ? record['__c' + index] : '');
-        cells[col.id] = escapeText(value);
-      });
-      tab.rows.push({ id: newId('wb-row'), cells: cells });
-    });
-    if (!tab.rows.length) {
-      var empty = {};
-      tab.columns.forEach(function (col) { empty[col.id] = ''; });
-      tab.rows.push({ id: newId('wb-row'), cells: empty });
-    }
     return {
       tabs: [tab],
       activeTabId: tab.id,
@@ -320,7 +313,42 @@
 
   function rerender() {
     if (!ctx || typeof ctx.render !== 'function') return;
+    // 重绘会重建整个 DOM，先记住表格滚动位置，渲染后恢复，避免拖完行跳回顶部
+    var oldWrap = document.querySelector('.wb-view .wb-table-wrap');
+    var scrollTop = oldWrap ? oldWrap.scrollTop : 0;
+    var scrollLeft = oldWrap ? oldWrap.scrollLeft : 0;
     ctx.render();
+    var newWrap = document.querySelector('.wb-view .wb-table-wrap');
+    if (newWrap) {
+      newWrap.scrollTop = scrollTop;
+      newWrap.scrollLeft = scrollLeft;
+    }
+  }
+
+  /* 拖拽时靠近表格上下边缘自动滚动（HTML5 DnD 期间滚轮事件被浏览器吞掉，必须手动滚） */
+  function stopAutoScroll() {
+    if (autoScrollRaf) {
+      cancelAnimationFrame(autoScrollRaf);
+      autoScrollRaf = null;
+    }
+  }
+  function startAutoScroll(wrap) {
+    if (autoScrollRaf) return;
+    var edge = 70;
+    var maxSpeed = 22;
+    function step() {
+      if (!dragRowId || !wrap || !wrap.isConnected) { stopAutoScroll(); return; }
+      var rect = wrap.getBoundingClientRect();
+      var speed = 0;
+      if (dragClientY < rect.top + edge) {
+        speed = -Math.min(maxSpeed, Math.max(2, (rect.top + edge - dragClientY) / 3));
+      } else if (dragClientY > rect.bottom - edge) {
+        speed = Math.min(maxSpeed, Math.max(2, (dragClientY - (rect.bottom - edge)) / 3));
+      }
+      if (speed !== 0) wrap.scrollTop += speed;
+      autoScrollRaf = requestAnimationFrame(step);
+    }
+    autoScrollRaf = requestAnimationFrame(step);
   }
 
   function persist() {
@@ -709,11 +737,45 @@
     tab.columns.forEach(function (col) {
       var th = document.createElement('th');
       th.dataset.colId = col.id;
+      th.draggable = true;
       if (typeof col.fixedWidth === 'number' && col.fixedWidth > 0) setCellWidth(th, col.fixedWidth);
+      // 整列拖拽排序：按住表头标题区拖动即可调整列顺序（避开按钮/手柄区域）
+      th.addEventListener('dragstart', function (event) {
+        if (dragRowId || dragTabId) { event.preventDefault(); return; }
+        dragColId = col.id;
+        th.classList.add('dragging');
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'move';
+          try { event.dataTransfer.setData('text/plain', col.id); } catch (error) { /* noop */ }
+        }
+      });
+      th.addEventListener('dragend', function () {
+        dragColId = null;
+        th.classList.remove('dragging');
+        document.querySelectorAll('.wb-table th').forEach(function (node) { node.classList.remove('drag-over'); });
+      });
+      th.addEventListener('dragover', function (event) {
+        if (!dragColId || dragColId === col.id) return;
+        event.preventDefault();
+        th.classList.add('drag-over');
+      });
+      th.addEventListener('dragleave', function () { th.classList.remove('drag-over'); });
+      th.addEventListener('drop', function (event) {
+        event.preventDefault();
+        th.classList.remove('drag-over');
+        if (!dragColId || dragColId === col.id) return;
+        var from = tab.columns.findIndex(function (c) { return c.id === dragColId; });
+        var to = tab.columns.indexOf(col);
+        if (from < 0 || to < 0) return;
+        var moved = tab.columns.splice(from, 1)[0];
+        tab.columns.splice(to, 0, moved);
+        persist();
+        rerender();
+      });
       var titleSpan = document.createElement('span');
       titleSpan.className = 'wb-col-title';
       titleSpan.textContent = col.title;
-      titleSpan.title = '双击重命名';
+      titleSpan.title = '双击重命名 · 拖动可调整列顺序';
       titleSpan.addEventListener('dblclick', function (event) {
         event.stopPropagation();
         promptInput('重命名纵列', col.title, function (value) {
@@ -751,6 +813,7 @@
       colResizer.addEventListener('mousedown', function (event) {
         event.preventDefault();
         event.stopPropagation();
+        th.draggable = false; // 拖列宽时禁用整列拖拽，避免冲突
         document.body.classList.add('wb-col-resizing');
         var startX = event.clientX;
         var startWidth = th.getBoundingClientRect().width;
@@ -764,6 +827,7 @@
           document.removeEventListener('mousemove', onMove);
           document.removeEventListener('mouseup', onUp);
           document.body.classList.remove('wb-col-resizing');
+          th.draggable = true;
           var w = Math.max(90, Math.min(720, Math.round(startWidth + (e.clientX - startX))));
           col.fixedWidth = w;
           persist();
@@ -786,6 +850,7 @@
       tr.dataset.rowId = row.id;
       tr.setAttribute('data-search', rowText(row));
       if (selectedRowIds.has(row.id)) tr.classList.add('selected');
+      tr.style.setProperty('--wb-lines', linesForHeight(row.heightExtra));
       if (typeof row.heightExtra === 'number' && row.heightExtra !== 0) {
         tr.style.height = (96 + row.heightExtra) + 'px';
       }
@@ -809,6 +874,7 @@
           var delta = e.clientY - startY;
           var extra = Math.max(-50, Math.min(400, startExtra + delta));
           tr.style.height = (96 + extra) + 'px';
+          tr.style.setProperty('--wb-lines', linesForHeight(extra));
         }
         function onUp(e) {
           document.removeEventListener('mousemove', onMove);
@@ -840,6 +906,7 @@
       checkTd.appendChild(check);
       checkTd.addEventListener('dragstart', function (event) {
         dragRowId = row.id;
+        dragClientY = event.clientY || 0;
         // 若拖的是已选中行且选中多于 1 行，则整组一起拖（批量跨标签移动）
         if (selectedRowIds.has(row.id) && selectedRowIds.size > 1) {
           dragRowIds = Array.from(selectedRowIds);
@@ -855,6 +922,7 @@
       checkTd.addEventListener('dragend', function () {
         dragRowId = null;
         dragRowIds = null;
+        stopAutoScroll();
         checkTd.classList.remove('dragging');
         document.querySelectorAll('.wb-table tbody tr').forEach(function (node) { node.classList.remove('drag-over'); });
         document.querySelectorAll('.wb-tab').forEach(function (node) { node.classList.remove('drag-over'); });
@@ -994,6 +1062,13 @@
     root.className = 'wb-view';
     root.style.setProperty('--wb-row-gap', state.workbook.ui.rowGap + 'px');
     root.style.setProperty('--wb-col-gap', state.workbook.ui.colGap + 'px');
+    // 拖拽期间持续更新鼠标位置并启动边缘自动滚动
+    root.addEventListener('dragover', function (event) {
+      if (!dragRowId) return;
+      dragClientY = event.clientY;
+      var wrap = root.querySelector('.wb-table-wrap');
+      if (wrap) startAutoScroll(wrap);
+    }, true);
     renderTabs(root);
     renderToolbar(root);
     renderTable(root);
@@ -1017,4 +1092,13 @@
     },
     render: render
   };
+
+  // 拖拽中滚轮通常被 DnD 吞掉，这里在捕获阶段接管，手动滚动表格容器
+  document.addEventListener('wheel', function (event) {
+    if (!dragRowId) return;
+    var wrap = document.querySelector('.wb-view .wb-table-wrap');
+    if (!wrap) return;
+    event.preventDefault();
+    wrap.scrollTop += event.deltaY;
+  }, { passive: false, capture: true });
 })();

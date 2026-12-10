@@ -192,6 +192,39 @@
     toastTimer = setTimeout(function () { els.toast.hidden = true; }, 2800);
   }
 
+  /* 美化确认弹窗：复用工作簿的 wb-confirm 样式，替代丑陋的原生 confirm */
+  function showConfirm(title, message, onYes) {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'wb-prompt-backdrop';
+    var box = document.createElement('div');
+    box.className = 'wb-confirm';
+    box.innerHTML =
+      '<div class="wb-confirm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.5 20h19z"/><path d="M12 9v5M12 17.2v.1"/></svg></div>' +
+      '<div class="wb-confirm-title"></div>' +
+      '<div class="wb-confirm-message"></div>' +
+      '<div class="wb-prompt-actions">' +
+      '<button type="button" class="wb-btn wb-btn-ghost wb-confirm-cancel">取消</button>' +
+      '<button type="button" class="wb-btn wb-btn-danger wb-confirm-ok">确定删除</button>' +
+      '</div>';
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+    box.querySelector('.wb-confirm-title').textContent = title;
+    box.querySelector('.wb-confirm-message').textContent = message;
+    var finished = false;
+    function close() {
+      if (finished) return;
+      finished = true;
+      document.removeEventListener('keydown', onKey, true);
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+    }
+    function onKey(event) { if (event.key === 'Escape') { event.preventDefault(); close(); } }
+    document.addEventListener('keydown', onKey, true);
+    box.querySelector('.wb-confirm-cancel').addEventListener('click', close);
+    box.querySelector('.wb-confirm-ok').addEventListener('click', function () { close(); onYes(); });
+    backdrop.addEventListener('mousedown', function (event) { if (event.target === backdrop) close(); });
+    setTimeout(function () { box.querySelector('.wb-confirm-ok').focus(); }, 0);
+  }
+
   function forEachLeaf(node, callback) {
     if (!node) return;
     if (node.type === 'leaf') { callback(node); return; }
@@ -852,10 +885,14 @@
       toast('已移动 ' + moved.length + ' 个文件到「' + target.name + '」' +
         (moved.length < files.length ? '，' + (files.length - moved.length) + ' 个重复项已跳过' : ''));
     } else if (action === 'remove') {
-      if (!window.confirm('确定从页面移除选中的 ' + files.length + ' 个文件吗？\n只会从页面移除，不会删除电脑中的原文件。')) return;
-      const removeIds = new Set(files.map(function (file) { return file.id; }));
-      source.files = source.files.filter(function (file) { return !removeIds.has(file.id); });
-      toast('已从页面移除 ' + files.length + ' 个文件，电脑中的原文件未删除');
+      showConfirm('从页面移除文件', '确定从页面移除选中的 ' + files.length + ' 个文件吗？只会从页面移除，不会删除电脑中的原文件。', function () {
+        const removeIds = new Set(files.map(function (file) { return file.id; }));
+        source.files = source.files.filter(function (file) { return !removeIds.has(file.id); });
+        exitFileBulkMode();
+        saveAndRender();
+        toast('已从页面移除 ' + files.length + ' 个文件，电脑中的原文件未删除');
+      });
+      return;
     }
 
     exitFileBulkMode();
@@ -943,13 +980,14 @@
         toast('至少保留一个分区');
         return;
       }
-      if (!window.confirm('确定删除分区「' + leaf.name + '」吗？\n文件只会从页面移除，不会删除电脑中的原文件。')) return;
-      if (fileBulkKey === leaf.id) exitFileBulkMode();
-      const result = removeLeaf(state.root, leaf.id);
-      if (!result) { toast('无法删除最后一个分区'); return; }
-      state.root = result;
-      if (activeLeafId === leaf.id) activeLeafId = firstLeafId(state.root);
-      saveAndRender();
+      showConfirm('删除分区', '确定删除分区「' + leaf.name + '」吗？文件只会从页面移除，不会删除电脑中的原文件。', function () {
+        if (fileBulkKey === leaf.id) exitFileBulkMode();
+        const result = removeLeaf(state.root, leaf.id);
+        if (!result) { toast('无法删除最后一个分区'); return; }
+        state.root = result;
+        if (activeLeafId === leaf.id) activeLeafId = firstLeafId(state.root);
+        saveAndRender();
+      });
     });
 
     element.appendChild(header);
@@ -1266,11 +1304,12 @@
 
     item.querySelector('[data-action="remove"]').addEventListener('click', function (event) {
       event.stopPropagation();
-      if (!window.confirm('确定从页面移除文件「' + file.name + '」吗？\n只会从页面移除，不会删除电脑中的原文件。')) return;
-      const index = leaf.files.findIndex(function (entry) { return entry.id === file.id; });
-      if (index >= 0) leaf.files.splice(index, 1);
-      saveAndRender();
-      toast('已从页面移除，电脑中的原文件未删除');
+      showConfirm('从页面移除文件', '确定从页面移除文件「' + file.name + '」吗？只会从页面移除，不会删除电脑中的原文件。', function () {
+        const index = leaf.files.findIndex(function (entry) { return entry.id === file.id; });
+        if (index >= 0) leaf.files.splice(index, 1);
+        saveAndRender();
+        toast('已从页面移除，电脑中的原文件未删除');
+      });
     });
 
     item.addEventListener('dragstart', function (event) {
@@ -1709,12 +1748,13 @@
     });
     header.querySelector('[data-action="delete"]').addEventListener('click', function () {
       if (countLeaves(state.todo.customRoot) <= 1) { toast('至少保留一个待办分区'); return; }
-      if (!window.confirm('确定删除分区「' + leaf.name + '」吗？里面的待办项会一起移除。')) return;
-      const result = removeLeaf(state.todo.customRoot, leaf.id);
-      if (!result) { toast('无法删除最后一个分区'); return; }
-      state.todo.customRoot = result;
-      if (activeLeafId === leaf.id) activeLeafId = firstLeafId(state.todo.customRoot);
-      saveAndRender();
+      showConfirm('删除待办分区', '确定删除分区「' + leaf.name + '」吗？里面的待办项会一起移除。', function () {
+        const result = removeLeaf(state.todo.customRoot, leaf.id);
+        if (!result) { toast('无法删除最后一个分区'); return; }
+        state.todo.customRoot = result;
+        if (activeLeafId === leaf.id) activeLeafId = firstLeafId(state.todo.customRoot);
+        saveAndRender();
+      });
     });
 
     element.appendChild(header);

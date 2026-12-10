@@ -321,7 +321,10 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
   color: var(--heading);
   white-space: nowrap;
 }
-.wb-col-title { cursor: text; }
+.wb-col-title { cursor: grab; }
+.wb-col-title:active { cursor: grabbing; }
+.wb-table thead th.dragging { opacity: 0.45; }
+.wb-table thead th.drag-over { box-shadow: inset 3px 0 0 var(--accent); background: var(--accent-soft); }
 .wb-col-badge {
   display: inline-block;
   margin-left: 6px;
@@ -332,8 +335,9 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
   color: var(--accent-strong);
   background: var(--accent-soft);
 }
-.wb-table tbody tr:hover td { background: var(--hover-bg); }
-.wb-table tbody tr.selected td { background: var(--accent-soft); }
+.wb-table tbody tr:hover td { background: rgba(255, 255, 255, 0.9); }
+body[data-theme="dark"] .wb-table tbody tr:hover td { background: rgba(255, 255, 255, 0.18); }
+.wb-table tbody tr.selected td { background: var(--hover-bg); }
 .wb-table tbody tr.drag-over td { box-shadow: inset 0 2px 0 var(--accent); }
 
 /* 行勾选列 */
@@ -407,15 +411,16 @@ body.wb-col-resizing { user-select: none; cursor: col-resize; }
 }
 .wb-check-col.dragging { opacity: 0.45; }
 
-/* 固定高度 + 行数截断：每行严格等高，内容多不撑开行；双击/展开看全文 */
+/* 行数由 --wb-lines 控制（随行高动态变化）；双击/展开看全文 */
 .wb-cell-text {
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: var(--wb-lines, 3);
+  line-clamp: var(--wb-lines, 3);
   -webkit-box-orient: vertical;
   overflow: hidden;
   min-width: 120px;
   max-width: 460px;
-  height: calc(1.45em * 3);
+  height: calc(1.45em * var(--wb-lines, 3));
   box-sizing: content-box;
   outline: none;
   white-space: pre-wrap;
