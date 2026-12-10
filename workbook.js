@@ -654,6 +654,15 @@
   function renderTable(wrapper) {
     var tab = activeTab();
     var dateCol = detectDateColumn(tab);
+
+    // 固定列宽：同时把 th/td 的 width/min/max 锁到同一值，保证列不随内容伸缩
+    function setCellWidth(node, width) {
+      node.classList.add('wb-col-fixed');
+      node.style.width = width + 'px';
+      node.style.minWidth = width + 'px';
+      node.style.maxWidth = width + 'px';
+    }
+
     var wrap = document.createElement('div');
     wrap.className = 'wb-table-wrap';
 
@@ -692,6 +701,8 @@
 
     tab.columns.forEach(function (col) {
       var th = document.createElement('th');
+      th.dataset.colId = col.id;
+      if (typeof col.fixedWidth === 'number' && col.fixedWidth > 0) setCellWidth(th, col.fixedWidth);
       var titleSpan = document.createElement('span');
       titleSpan.className = 'wb-col-title';
       titleSpan.textContent = col.title;
@@ -726,6 +737,34 @@
         badge.textContent = '日期';
         th.appendChild(badge);
       }
+      // 列宽拖拽手柄：贴在本列右边缘，左右拖动调整该列宽度
+      var colResizer = document.createElement('div');
+      colResizer.className = 'wb-col-resizer';
+      colResizer.title = '左右拖动调整本列宽度';
+      colResizer.addEventListener('mousedown', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        document.body.classList.add('wb-col-resizing');
+        var startX = event.clientX;
+        var startWidth = th.getBoundingClientRect().width;
+        var nodes = Array.prototype.slice.call(document.querySelectorAll('.wb-table [data-col-id="' + col.id + '"]'));
+        function paint(w) {
+          w = Math.max(90, Math.min(720, Math.round(w)));
+          nodes.forEach(function (node) { setCellWidth(node, w); });
+        }
+        function onMove(e) { paint(startWidth + (e.clientX - startX)); }
+        function onUp(e) {
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup', onUp);
+          document.body.classList.remove('wb-col-resizing');
+          var w = Math.max(90, Math.min(720, Math.round(startWidth + (e.clientX - startX))));
+          col.fixedWidth = w;
+          persist();
+        }
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+      });
+      th.appendChild(colResizer);
       headRow.appendChild(th);
     });
     var actionTh = document.createElement('th');
@@ -835,6 +874,8 @@
 
       tab.columns.forEach(function (col) {
         var td = document.createElement('td');
+        td.dataset.colId = col.id;
+        if (typeof col.fixedWidth === 'number' && col.fixedWidth > 0) setCellWidth(td, col.fixedWidth);
         var cell = document.createElement('div');
         cell.className = 'wb-cell-text';
         cell.contentEditable = 'true';
