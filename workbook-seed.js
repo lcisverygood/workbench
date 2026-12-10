@@ -2,7 +2,6 @@
 window.WORKBENCH_WORKBOOK_SEED = {
   "sheetName": "常用格式",
   "columns": [
-    "序号",
     "日期 / Echo",
     "中文说明",
     "英文话术",
@@ -16,7 +15,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
   ],
   "rows": [
     {
-      "序号": "1",
       "日期 / Echo": "11/06/26 Echo.MSS**",
       "中文说明": "仓库确认发货，报过之后，备注填写\n\njulie要到了支票号码之后，发给raifah，不成功之后记全损",
       "英文话术": "@Julie The parcel has been delivered.You can close the case. Thank you!\n\nOrder number: 577573397550830088\n Tracking number: 1ZK751610304098938\n\nHi @Raifah Mudag, this order was shipped on time but didn’t receive a scan. We opened a carrier investigation, and the carrier has approved the claim for this package.\nSince the label is under a different account, we’re unable to receive the claim payout. Could you please help contact TK Support and follow up on this? Thank you! cc @Agnes",
@@ -29,7 +27,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "2",
       "日期 / Echo": "12/04/26 Echo.1ZR08J349090809710.//",
       "中文说明": "已退回",
       "英文话术": "",
@@ -42,7 +39,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "3",
       "日期 / Echo": "11/11/26 Echo.Return to Sender 9234690412380416427601. //",
       "中文说明": "退货仓库已收到（平台出现Return to Sender ）",
       "英文话术": "",
@@ -55,7 +51,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "4",
       "日期 / Echo": "10/29/26 Echo.Outbound shipment stuck in transit-Raifah**",
       "中文说明": "出库物流被卡住",
       "英文话术": "Order number：577526497492767684\nTracking number：9234690412380414994501\nLogistics status：Stuck in transit\nHi @Raifah Mudag These  orders have abnormal logistics status. Please help apply for insurance claims. Thanks.",
@@ -68,7 +63,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "5",
       "日期 / Echo": "11/04/26 Echo.Return shipment stuck in transit-Raifah**",
       "中文说明": "退回物流卡住",
       "英文话术": "Order number：577500091193070162\nReturn logistics：9202290395221511418392\nHey @Raifah Mudag, the return tracking for these orders is stuck in transit. Could you please contact Customer Service to request reimbursement forms? Thank you.",
@@ -81,7 +75,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "6",
       "日期 / Echo": "12/09/26 Echo.No return tracking Awaiting customer return",
       "中文说明": "等待客户退回",
       "英文话术": "",
@@ -94,7 +87,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "7",
       "日期 / Echo": "10/30/26 Echo.Refund only –No return tracking-Raifa **",
       "中文说明": "已送达，但是客户已没收到为理由仅退款",
       "英文话术": "Order number：577503619811872919\nTracking number：9234690412380414049287\n\nHi @Raifah Mudag, These orders show as delivered, but the buyers requested “Refund only,” citing “Product wouldn’t arrive on time.” Could you please help contact the platform to apply for reimbursement? Thank you!",
@@ -107,7 +99,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "8",
       "日期 / Echo": "09/14/26 Echo.PD-Expected Delivery September 18",
       "中文说明": "延迟送达",
       "英文话术": "",
@@ -120,7 +111,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "9",
       "日期 / Echo": "11/10/26 Echo.PD-On the way",
       "中文说明": "在途",
       "英文话术": "",
@@ -133,7 +123,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": "这个订单是goat查验的订单，目前商品已经退回，goat无法进行二次核验"
     },
     {
-      "序号": "10",
       "日期 / Echo": "12/07/26 Echo.PD",
       "中文说明": "已送达",
       "英文话术": "",
@@ -146,7 +135,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "11",
       "日期 / Echo": "12/07/26 Echo.Missing package Refund only Raifah**",
       "中文说明": "退货已送达Missing package，开启物流索赔后转为已归档",
       "英文话术": "Refund only-Missing package\nOrder number：577547050902655568\nTracking number：9234690412380415900822\n\nHi @Raifah Mudag,The tracking shows these orders were delivered, but the buyers requested refunds with the reason “Missing package.”\nCould you please help submit an appeal to the platform and also start logistics claims with the carrier? This will help us follow up from both sides. Thank you.",
@@ -159,7 +147,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "12",
       "日期 / Echo": "11/25/26 Echo.Missing package Refund only Successful - reimbursement settled 11/02/2026 平台报销",
       "中文说明": "退货已送达Missing package平台报销",
       "英文话术": "",
@@ -172,7 +159,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "13",
       "日期 / Echo": "09/14/26 Echo.MSS，Free sample total loss",
       "中文说明": "免费样品，转已归档，周五报完全损标记",
       "英文话术": "",
@@ -185,7 +171,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "14",
       "日期 / Echo": "12/07/26 Echo.Awaiting Customer Pickup 09/03/26 Raifah **",
       "中文说明": "已送达，等待客户取件Delivery Attempt",
       "英文话术": "@Raifah Mudag 577547375734854408 Please contact customer to pick up their package in USPS access point as soon as possible. Tell the customer the pick up address listed below and send screenshot as well. Thanks!\nAwaiting Customer Pickup\nSeptember 3, 2026 11:18 AM\nPickup details\nBRONX, NY 10456",
@@ -198,7 +183,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "15",
       "日期 / Echo": "09/14/26 Echo.Returned to Sender\n 9234690412380416138903. //",
       "中文说明": "未送达-客户取消订单-\nAlert",
       "英文话术": "",
@@ -211,7 +195,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "16",
       "日期 / Echo": "11/02/26 Echo.Claim accepted-Paid 11/25/2026 索赔成功",
       "中文说明": "索赔成功转已归档",
       "英文话术": "",
@@ -224,7 +207,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "17",
       "日期 / Echo": "12/10/26 Echo.Claim rejected- total loss 全损",
       "中文说明": "理赔被拒接",
       "英文话术": "",
@@ -237,7 +219,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "18",
       "日期 / Echo": "09/11/26 Echo.Appeal failed-Total loss",
       "中文说明": "平台申诉被拒",
       "英文话术": "MSS-Paid to seller, total loss",
@@ -250,7 +231,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "19",
       "日期 / Echo": "10/30/26 Echo.Claim accepted-Approved Pending Payment08/27/2026索赔成功",
       "中文说明": "",
       "英文话术": "",
@@ -263,7 +243,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "20",
       "日期 / Echo": "11/25/26 Echo.Refund only –No return tracking Successful - reimbursement settled 11/12/2026 平台报销",
       "中文说明": "平台报销转已归档",
       "英文话术": "",
@@ -276,7 +255,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "21",
       "日期 / Echo": "12/10/26 Echo.Refund only –No return tracking，Raifah**",
       "中文说明": "产品破损，仅退款",
       "英文话术": "Hi @Raifah Mudag, this order shows that the buyer requested a refund-only due to a “Wrong Size” item, but the product was not returned. Could you please help contact the platform support to file a reimbursement claim for this order? Thank you!",
@@ -289,7 +267,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "22",
       "日期 / Echo": "10/09/26 Echo.Outbound shipment stuck in transit-Raifah**",
       "中文说明": "已送达，被平台退款，无退回物流",
       "英文话术": "Hi @Raifah Mudag,The logistics shows the package has been delivered, but the platform cancelled this order without returning the parcel. Please request a refund from the platform, thank you.",
@@ -302,7 +279,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "23",
       "日期 / Echo": "",
       "中文说明": "",
       "英文话术": "",
@@ -315,7 +291,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "24",
       "日期 / Echo": "11/20/26 Echo.Overdue - Total Loss 全损",
       "中文说明": "超时一年tk全损",
       "英文话术": "",
@@ -328,7 +303,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "25",
       "日期 / Echo": "",
       "中文说明": "",
       "英文话术": "",
@@ -341,7 +315,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "26",
       "日期 / Echo": "09/14/26 Echo.DNF??",
       "中文说明": "did_not_ship问过客服之后再备注",
       "英文话术": "",
@@ -354,7 +327,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "27",
       "日期 / Echo": "",
       "中文说明": "",
       "英文话术": "",
@@ -367,7 +339,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "28",
       "日期 / Echo": "10/13/26 Echo.Request has been auto-closed Settled on 04/19/2026 平台已打款",
       "中文说明": "",
       "英文话术": "",
@@ -380,7 +351,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "29",
       "日期 / Echo": "12/09/26 Echo.PD-Sale Complete\n已打款，但需确认是否入账**",
       "中文说明": "仅适用于Stockx、surge平台",
       "英文话术": "",
@@ -393,7 +363,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "30",
       "日期 / Echo": "11/11/26 Echo.AF-FLEX\nReturn reason：Wrong Product\nReinboundONEID：",
       "中文说明": "Stockx卖家仓库",
       "英文话术": "",
@@ -406,7 +375,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "31",
       "日期 / Echo": "10/05/26 Echo.AF\nReturn reason：Box Damage \nReturn #：1Z24WA439031563562",
       "中文说明": "Stockx退回原因+物流单号-转到退货中",
       "英文话术": "",
@@ -419,7 +387,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "32",
       "日期 / Echo": "09/29/26 Echo.Free sample total loss",
       "中文说明": "免费样品，转已归档，周五报完全损标记",
       "英文话术": "",
@@ -432,7 +399,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "33",
       "日期 / Echo": ":Congrats on meeting your refundable sample criteria!\n12/10/26 Echo.Refundable sample - total loss",
       "中文说明": "可退还,免费",
       "英文话术": "577553789652079030",
@@ -445,7 +411,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "34",
       "日期 / Echo": "09/18/26 Echo.AF-（）\nReturn reason：Suspected Inauthentic\nReturn #：",
       "中文说明": "平台不退回",
       "英文话术": "",
@@ -458,7 +423,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "35",
       "日期 / Echo": "12/08/26 Echo.AF-（）",
       "中文说明": "gota",
       "英文话术": "293505779",
@@ -471,7 +435,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "36",
       "日期 / Echo": "Sold at a 5% discount. Failed reason：Badly，10% discount",
       "中文说明": "",
       "英文话术": "",
@@ -484,7 +447,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "37",
       "日期 / Echo": "Return reason：Craftsmanship\nReturn #：VHNNCNH99G7J3K\nReinboundONEID：",
       "中文说明": "goat退回",
       "英文话术": "",
@@ -497,7 +459,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "38",
       "日期 / Echo": "12/09/26 Echo.Under inspection",
       "中文说明": "",
       "英文话术": "",
@@ -510,7 +471,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "39",
       "日期 / Echo": "11/23/26 Echo.PD",
       "中文说明": "",
       "英文话术": "",
@@ -523,7 +483,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "40",
       "日期 / Echo": "12/09/26 Echo.Original Knet payout $49.05 → Merchant payout $ 43.26",
       "中文说明": "",
       "英文话术": "202.35",
@@ -536,7 +495,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "41",
       "日期 / Echo": "11/09/26 Echo.Platform paid",
       "中文说明": "liweistockx对应的是knet里的stockx，stockxdfs对应的是SURGE，corewest对应LA仓库的\nIssue Rate更新 &手动打款订单对账",
       "英文话术": "",
@@ -549,7 +507,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "42",
       "日期 / Echo": "12/08/26 Echo.PD-Outbound Time 2026-10-10 01:02:08",
       "中文说明": "kc如果没有打款的话",
       "英文话术": "",
@@ -562,7 +519,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "43",
       "日期 / Echo": "12/10/26 Echo.paid",
       "中文说明": "kc打款了",
       "英文话术": "",
@@ -575,7 +531,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "44",
       "日期 / Echo": "12/8/26",
       "中文说明": "",
       "英文话术": "",
@@ -588,7 +543,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "46",
       "日期 / Echo": "Return reason：Wrong Product\nReinboundONEID：",
       "中文说明": "",
       "英文话术": "",
@@ -601,7 +555,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "48",
       "日期 / Echo": "10/14/26 Echo.Canceled by TikTok but delivered Raifa **",
       "中文说明": "已送达但是被tk平台取消",
       "英文话术": "",
@@ -614,7 +567,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "49",
       "日期 / Echo": "11/26/26 Echo.Canceled by TikTok RTS 9234690412380415259159. //OCLGKUYTUH3Z39",
       "中文说明": "",
       "英文话术": "",
@@ -627,7 +579,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "51",
       "日期 / Echo": "",
       "中文说明": "TK途中被买家仅退款",
       "英文话术": "Hi @Raifah Mudag,The logistics for order 577587237707944241 is estimated to be delivered on October 8. However, the TikTok platform shows the order as completed. The buyer filed a claim for a full refund without returning the goods, and the seller approved the refund. Why does it show that the seller approved the refund?Should we request Return to Sender? cc @Agnes",
@@ -640,7 +591,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "55",
       "日期 / Echo": "Return reason：Wrong Product\nLost in return; platform compensates 100% of the net received price",
       "中文说明": "平台扣了罚金但是给了货款",
       "英文话术": "",
@@ -653,7 +603,6 @@ window.WORKBENCH_WORKBOOK_SEED = {
       "备注": ""
     },
     {
-      "序号": "56",
       "日期 / Echo": "Return reason:Timeout caused by platform issue — penalty waived\nReturn #:\nLSD-Order timeout，Waive penalty（平台超时）",
       "中文说明": "平台的原因导致退货，没有收取罚金",
       "英文话术": "",

@@ -1,5 +1,5 @@
 /* Workbench · 工作簿 Dock
- * 无分区的数据表：顶部可拖拽标签页 + 当前标签内搜索 + 自定义纵列/行 + 单元格复制。
+ * 无分区的数据表：顶部可拖拽标签页 + 当前标签内搜索 + 自定义纵列/行 + 行勾选排序 + 单元格复制。
  * 数据存放在 state.workbook，由 renderer.js 统一持久化。
  */
 (function () {
@@ -10,6 +10,10 @@
   var ctx = null;
   var searchQuery = '';
   var dragTabId = null;
+  var dragRowId = null;
+  var selectedRowIds = new Set();
+  var copyTimer = null;
+  var gapPopover = null;
 
   var ICON = {
     plus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
@@ -18,7 +22,11 @@
     calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
     search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
-    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>'
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4.5 4.5L19 7"/></svg>',
+    settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.4" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r="2.4" fill="currentColor" stroke="none"/></svg>',
+    expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
+    alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.5 20h19z"/><path d="M12 9v5M12 17.2v.1"/></svg>'
   };
 
   function newId(prefix) {
@@ -67,7 +75,11 @@
       tab.columns.forEach(function (col) { empty[col.id] = ''; });
       tab.rows.push({ id: newId('wb-row'), cells: empty });
     }
-    return { tabs: [tab], activeTabId: tab.id };
+    return {
+      tabs: [tab],
+      activeTabId: tab.id,
+      ui: { rowGap: 8, colGap: 10 }
+    };
   }
 
   function ensureState(appState) {
@@ -81,6 +93,11 @@
         if (!row.cells || typeof row.cells !== 'object') row.cells = {};
       });
     });
+    if (!appState.workbook.ui || typeof appState.workbook.ui !== 'object') {
+      appState.workbook.ui = { rowGap: 8, colGap: 10 };
+    }
+    if (typeof appState.workbook.ui.rowGap !== 'number') appState.workbook.ui.rowGap = 8;
+    if (typeof appState.workbook.ui.colGap !== 'number') appState.workbook.ui.colGap = 10;
     if (!getTab(appState.workbook, appState.workbook.activeTabId)) {
       appState.workbook.activeTabId = appState.workbook.tabs[0].id;
     }
@@ -96,6 +113,48 @@
 
   function activeTab() {
     return getTab(state.workbook, state.workbook.activeTabId) || state.workbook.tabs[0];
+  }
+
+  /* 自动识别日期列：内容是 mm/dd/yy Echo... 的列得分最高 */
+  function detectDateColumn(tab) {
+    var best = null;
+    var bestScore = 0;
+    tab.columns.forEach(function (col) {
+      var score = 0;
+      tab.rows.forEach(function (row) {
+        var value = escapeText(row.cells[col.id]);
+        if (/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}\s+Echo/i.test(value)) score++;
+        else if (/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}/.test(value)) score += 0.4;
+      });
+      if (score > bestScore) { bestScore = score; best = col; }
+    });
+    return bestScore >= 1 ? best : null;
+  }
+
+  function replaceDate(value, today) {
+    var text = escapeText(value);
+    var match = text.match(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}/);
+    if (match) return text.replace(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}/, today);
+    return text ? (today + ' ' + text) : today;
+  }
+
+  /* 每天首次渲染时，把识别出的日期列自动更新为今天 */
+  function autoUpdateDates() {
+    var today = todayCN();
+    var changed = false;
+    state.workbook.tabs.forEach(function (tab) {
+      if (tab.lastAutoDate === today) return;
+      var col = detectDateColumn(tab);
+      if (col) {
+        tab.rows.forEach(function (row) {
+          var value = escapeText(row.cells[col.id]);
+          if (value) row.cells[col.id] = replaceDate(value, today);
+        });
+        changed = true;
+      }
+      tab.lastAutoDate = today;
+    });
+    if (changed) persist();
   }
 
   function rowText(row) {
@@ -138,21 +197,59 @@
     return btn;
   }
 
-  function confirmAction(message, onYes) {
-    if (window.confirm(message)) onYes();
+  /* 自定义确认弹窗（替代原生 confirm） */
+  function confirmAction(title, message, onYes) {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'wb-prompt-backdrop';
+    var box = document.createElement('div');
+    box.className = 'wb-confirm';
+    box.innerHTML =
+      '<div class="wb-confirm-icon">' + ICON.alert + '</div>' +
+      '<div class="wb-confirm-title"></div>' +
+      '<div class="wb-confirm-message"></div>' +
+      '<div class="wb-prompt-actions">' +
+      '<button type="button" class="wb-btn wb-btn-ghost wb-confirm-cancel">取消</button>' +
+      '<button type="button" class="wb-btn wb-btn-danger wb-confirm-ok">确定删除</button>' +
+      '</div>';
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+    box.querySelector('.wb-confirm-title').textContent = title;
+    box.querySelector('.wb-confirm-message').textContent = message;
+    var finished = false;
+    function close() {
+      if (finished) return;
+      finished = true;
+      document.removeEventListener('keydown', onKey, true);
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+    }
+    function onKey(event) {
+      if (event.key === 'Escape') { event.preventDefault(); close(); }
+    }
+    document.addEventListener('keydown', onKey, true);
+    box.querySelector('.wb-confirm-cancel').addEventListener('click', close);
+    box.querySelector('.wb-confirm-ok').addEventListener('click', function () {
+      close();
+      onYes();
+    });
+    backdrop.addEventListener('mousedown', function (event) {
+      if (event.target === backdrop) close();
+    });
+    setTimeout(function () { box.querySelector('.wb-confirm-ok').focus(); }, 0);
   }
 
-  function promptInput(title, defaultValue, onOk) {
+  function promptInput(title, defaultValue, onOk, multiline) {
     var backdrop = document.createElement('div');
     backdrop.className = 'wb-prompt-backdrop';
     var box = document.createElement('div');
     box.className = 'wb-prompt';
+    var field = multiline
+      ? '<textarea class="wb-prompt-input wb-prompt-textarea" spellcheck="false"></textarea>'
+      : '<input class="wb-prompt-input" type="text" autocomplete="off" spellcheck="false">';
     box.innerHTML =
-      '<div class="wb-prompt-title"></div>' +
-      '<input class="wb-prompt-input" type="text" autocomplete="off" spellcheck="false">' +
+      '<div class="wb-prompt-title"></div>' + field +
       '<div class="wb-prompt-actions">' +
       '<button type="button" class="wb-btn wb-btn-ghost wb-prompt-cancel">取消</button>' +
-      '<button type="button" class="wb-btn wb-btn-primary wb-prompt-ok">确定</button>' +
+      '<button type="button" class="wb-btn wb-btn-primary wb-prompt-ok">保存</button>' +
       '</div>';
     backdrop.appendChild(box);
     document.body.appendChild(backdrop);
@@ -174,7 +271,8 @@
     }
     function onKey(event) {
       if (event.key === 'Escape') { event.preventDefault(); close(); }
-      else if (event.key === 'Enter') { event.preventDefault(); submit(); }
+      else if (!multiline && event.key === 'Enter') { event.preventDefault(); submit(); }
+      else if (multiline && (event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); submit(); }
     }
     document.addEventListener('keydown', onKey, true);
     box.querySelector('.wb-prompt-cancel').addEventListener('click', close);
@@ -198,6 +296,21 @@
     if (ctx && typeof ctx.toast === 'function') ctx.toast(message);
   }
 
+  /* 复制成功提示：标签栏右侧的方框 + 描边倒计时 */
+  function showCopyIndicator() {
+    var box = document.querySelector('.wb-copy-indicator');
+    if (!box) return;
+    box.hidden = false;
+    box.classList.remove('running');
+    void box.offsetWidth;
+    box.classList.add('running');
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(function () {
+      box.hidden = true;
+      box.classList.remove('running');
+    }, 2200);
+  }
+
   /* ---------- 标签页 ---------- */
 
   function renderTabs(wrapper) {
@@ -217,7 +330,7 @@
       el.appendChild(label);
       el.appendChild(count);
       el.appendChild(iconButton('wb-tab-close', ICON.close, '删除标签页', function () {
-        confirmAction('确定删除标签页「' + tab.name + '」吗？其中数据也会一并删除。', function () {
+        confirmAction('删除标签页', '确定删除「' + tab.name + '」吗？其中数据也会一并删除。', function () {
           if (state.workbook.tabs.length <= 1) { toast('至少保留一个标签页'); return; }
           var idx = state.workbook.tabs.indexOf(tab);
           state.workbook.tabs.splice(idx, 1);
@@ -225,6 +338,7 @@
             state.workbook.activeTabId = state.workbook.tabs[Math.max(0, idx - 1)].id;
           }
           searchQuery = '';
+          selectedRowIds.clear();
           persist();
           rerender();
         });
@@ -241,6 +355,7 @@
         if (state.workbook.activeTabId === tab.id) return;
         state.workbook.activeTabId = tab.id;
         searchQuery = '';
+        selectedRowIds.clear();
         persist();
         rerender();
       });
@@ -295,12 +410,69 @@
         state.workbook.tabs.push(tab);
         state.workbook.activeTabId = tab.id;
         searchQuery = '';
+        selectedRowIds.clear();
         persist();
         rerender();
       });
     });
     tabsBar.appendChild(addBtn);
+
+    // 复制成功提示方框（图3红框位置：标签栏右侧）
+    var indicator = document.createElement('div');
+    indicator.className = 'wb-copy-indicator';
+    indicator.hidden = true;
+    indicator.innerHTML =
+      '<svg viewBox="0 0 132 34" preserveAspectRatio="none">' +
+      '<rect class="wb-copy-frame" x="1" y="1" width="130" height="32" rx="8"/>' +
+      '<rect class="wb-copy-progress" x="1" y="1" width="130" height="32" rx="8" pathLength="100"/>' +
+      '</svg>' +
+      '<span class="wb-copy-indicator-text">已复制</span>';
+    tabsBar.appendChild(indicator);
+
     wrapper.appendChild(tabsBar);
+  }
+
+  /* ---------- 间距设置弹层 ---------- */
+
+  function closeGapPopover() {
+    if (gapPopover && gapPopover.parentNode) gapPopover.parentNode.removeChild(gapPopover);
+    gapPopover = null;
+  }
+
+  function openGapPopover(anchor) {
+    closeGapPopover();
+    var pop = document.createElement('div');
+    pop.className = 'wb-gap-popover';
+    pop.innerHTML =
+      '<div class="wb-gap-title">间距设置</div>' +
+      '<label class="wb-gap-row"><span>行间距</span><input type="range" class="wb-gap-range" data-gap="rowGap" min="2" max="20" step="1"></label>' +
+      '<label class="wb-gap-row"><span>列间距</span><input type="range" class="wb-gap-range" data-gap="colGap" min="2" max="24" step="1"></label>' +
+      '<div class="wb-gap-hint">数值越大间距越宽，所有行保持一致</div>';
+    document.body.appendChild(pop);
+    gapPopover = pop;
+    var rect = anchor.getBoundingClientRect();
+    pop.style.top = Math.min(rect.bottom + 6, window.innerHeight - 160) + 'px';
+    pop.style.left = Math.min(rect.left, window.innerWidth - 250) + 'px';
+
+    var ui = state.workbook.ui;
+    pop.querySelectorAll('.wb-gap-range').forEach(function (range) {
+      var key = range.getAttribute('data-gap');
+      range.value = ui[key];
+      var out = range.parentNode.querySelector('.wb-gap-value');
+      if (!out) {
+        out = document.createElement('em');
+        out.className = 'wb-gap-value';
+        range.parentNode.appendChild(out);
+      }
+      out.textContent = ui[key] + 'px';
+      range.addEventListener('input', function () {
+        var value = Number(range.value);
+        ui[key] = value;
+        out.textContent = value + 'px';
+        document.querySelector('.wb-view').style.setProperty('--wb-' + (key === 'rowGap' ? 'row' : 'col') + '-gap', value + 'px');
+        persist();
+      });
+    });
   }
 
   /* ---------- 工具栏 ---------- */
@@ -350,38 +522,44 @@
       tab.columns.forEach(function (col) { cells[col.id] = ''; });
       tab.rows.push({ id: newId('wb-row'), cells: cells });
       searchQuery = '';
+      selectedRowIds.clear();
       persist();
       rerender();
     });
     bar.appendChild(addRow);
 
-    var todayAll = document.createElement('button');
-    todayAll.type = 'button';
-    todayAll.className = 'wb-btn';
-    todayAll.innerHTML = ICON.calendar + '<span>日期改为今天</span>';
-    todayAll.title = '把当前标签页第 2 列的日期统一改成今天（中国时间）';
-    todayAll.addEventListener('click', function () {
+    var dateBtn = document.createElement('button');
+    dateBtn.type = 'button';
+    dateBtn.className = 'wb-btn';
+    dateBtn.innerHTML = ICON.calendar + '<span>日期改为今天</span>';
+    dateBtn.title = '把识别到的日期列统一改成今天（中国时间）';
+    dateBtn.addEventListener('click', function () {
       var tab = activeTab();
-      if (tab.columns.length < 2) { toast('请先添加第 2 列'); return; }
-      var col = tab.columns[1];
+      var col = detectDateColumn(tab);
+      if (!col) { toast('没有找到日期列（需含 mm/dd/yy Echo 格式数据）'); return; }
       var today = todayCN();
       tab.rows.forEach(function (row) {
         row.cells[col.id] = replaceDate(row.cells[col.id], today);
       });
       persist();
       rerender();
-      toast('已把第 2 列日期改为今天（' + today + '）');
+      toast('已把「' + col.title + '」列日期改为今天（' + today + '）');
     });
-    bar.appendChild(todayAll);
+    bar.appendChild(dateBtn);
+
+    var gapBtn = document.createElement('button');
+    gapBtn.type = 'button';
+    gapBtn.className = 'wb-icon-btn wb-tool-icon';
+    gapBtn.title = '间距设置';
+    gapBtn.innerHTML = ICON.settings;
+    gapBtn.addEventListener('click', function (event) {
+      event.stopPropagation();
+      if (gapPopover) { closeGapPopover(); return; }
+      openGapPopover(gapBtn);
+    });
+    bar.appendChild(gapBtn);
 
     wrapper.appendChild(bar);
-  }
-
-  function replaceDate(value, today) {
-    var text = escapeText(value);
-    var match = text.match(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}/);
-    if (match) return text.replace(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4}/, today);
-    return text ? (today + ' ' + text) : today;
   }
 
   /* ---------- 表格 ---------- */
@@ -404,6 +582,7 @@
 
   function renderTable(wrapper) {
     var tab = activeTab();
+    var dateCol = detectDateColumn(tab);
     var wrap = document.createElement('div');
     wrap.className = 'wb-table-wrap';
 
@@ -417,13 +596,37 @@
 
     var thead = document.createElement('thead');
     var headRow = document.createElement('tr');
-    tab.columns.forEach(function (col, index) {
+
+    // 第一列：行勾选列（全选）
+    var checkTh = document.createElement('th');
+    checkTh.className = 'wb-check-col';
+    var allCheck = document.createElement('button');
+    allCheck.type = 'button';
+    allCheck.className = 'wb-checkbox';
+    allCheck.title = '全选/取消全选';
+    allCheck.innerHTML = ICON.check;
+    allCheck.addEventListener('click', function () {
+      var visibleRows = tab.rows.filter(function (row) {
+        return !searchQuery || rowText(row).toLowerCase().indexOf(searchQuery) >= 0;
+      });
+      var allSelected = visibleRows.length > 0 && visibleRows.every(function (row) { return selectedRowIds.has(row.id); });
+      visibleRows.forEach(function (row) {
+        if (allSelected) selectedRowIds.delete(row.id);
+        else selectedRowIds.add(row.id);
+      });
+      updateRowSelection();
+    });
+    checkTh.appendChild(allCheck);
+    headRow.appendChild(checkTh);
+
+    tab.columns.forEach(function (col) {
       var th = document.createElement('th');
       var titleSpan = document.createElement('span');
       titleSpan.className = 'wb-col-title';
       titleSpan.textContent = col.title;
       titleSpan.title = '双击重命名';
-      titleSpan.addEventListener('dblclick', function () {
+      titleSpan.addEventListener('dblclick', function (event) {
+        event.stopPropagation();
         promptInput('重命名纵列', col.title, function (value) {
           col.title = value;
           persist();
@@ -439,14 +642,14 @@
         });
       }));
       th.appendChild(iconButton('wb-col-delete', ICON.close, '删除纵列', function () {
-        confirmAction('确定删除纵列「' + col.title + '」吗？该列所有数据会一并删除。', function () {
-          tab.columns.splice(index, 1);
+        confirmAction('删除纵列', '确定删除「' + col.title + '」吗？该列所有数据会一并删除。', function () {
+          tab.columns.splice(tab.columns.indexOf(col), 1);
           tab.rows.forEach(function (row) { delete row.cells[col.id]; });
           persist();
           rerender();
         });
       }));
-      if (index === 1) {
+      if (dateCol && col.id === dateCol.id) {
         var badge = document.createElement('span');
         badge.className = 'wb-col-badge';
         badge.textContent = '日期';
@@ -465,7 +668,59 @@
       var tr = document.createElement('tr');
       tr.dataset.rowId = row.id;
       tr.setAttribute('data-search', rowText(row));
-      tab.columns.forEach(function (col, colIndex) {
+      if (selectedRowIds.has(row.id)) tr.classList.add('selected');
+
+      // 行勾选 + 拖拽手柄
+      var checkTd = document.createElement('td');
+      checkTd.className = 'wb-check-col';
+      checkTd.draggable = true;
+      var check = document.createElement('button');
+      check.type = 'button';
+      check.className = 'wb-checkbox' + (selectedRowIds.has(row.id) ? ' checked' : '');
+      check.innerHTML = ICON.check;
+      check.title = '选中整行 · 拖动可排序';
+      check.addEventListener('click', function (event) {
+        event.stopPropagation();
+        if (selectedRowIds.has(row.id)) selectedRowIds.delete(row.id);
+        else selectedRowIds.add(row.id);
+        check.classList.toggle('checked', selectedRowIds.has(row.id));
+        tr.classList.toggle('selected', selectedRowIds.has(row.id));
+      });
+      checkTd.appendChild(check);
+      checkTd.addEventListener('dragstart', function (event) {
+        dragRowId = row.id;
+        checkTd.classList.add('dragging');
+        if (event.dataTransfer) {
+          event.dataTransfer.effectAllowed = 'move';
+          try { event.dataTransfer.setData('text/plain', row.id); } catch (error) { /* noop */ }
+        }
+      });
+      checkTd.addEventListener('dragend', function () {
+        dragRowId = null;
+        checkTd.classList.remove('dragging');
+        document.querySelectorAll('.wb-table tbody tr').forEach(function (node) { node.classList.remove('drag-over'); });
+      });
+      tr.addEventListener('dragover', function (event) {
+        if (!dragRowId || dragRowId === row.id) return;
+        event.preventDefault();
+        tr.classList.add('drag-over');
+      });
+      tr.addEventListener('dragleave', function () { tr.classList.remove('drag-over'); });
+      tr.addEventListener('drop', function (event) {
+        event.preventDefault();
+        tr.classList.remove('drag-over');
+        if (!dragRowId || dragRowId === row.id) return;
+        var from = tab.rows.findIndex(function (r) { return r.id === dragRowId; });
+        var to = tab.rows.indexOf(row);
+        if (from < 0 || to < 0) return;
+        var moved = tab.rows.splice(from, 1)[0];
+        tab.rows.splice(to, 0, moved);
+        persist();
+        rerender();
+      });
+      tr.appendChild(checkTd);
+
+      tab.columns.forEach(function (col) {
         var td = document.createElement('td');
         var cell = document.createElement('div');
         cell.className = 'wb-cell-text';
@@ -484,11 +739,31 @@
         cell.addEventListener('keydown', function (event) {
           if (event.key === 'Escape') { cell.blur(); }
         });
+        // 双击打开详情编辑（内容多时查看与编辑）
+        cell.addEventListener('dblclick', function (event) {
+          event.preventDefault();
+          promptInput('编辑「' + col.title + '」（Ctrl/⌘ + Enter 保存）', row.cells[col.id] || '', function (value) {
+            row.cells[col.id] = value;
+            cell.textContent = value;
+            tr.setAttribute('data-search', rowText(row));
+            persist();
+            applyFilter();
+          }, true);
+        });
         td.appendChild(cell);
-        td.appendChild(iconButton('wb-cell-copy', ICON.copy, '复制这个值', function () {
-          copyText(row.cells[col.id] || '', function () { toast('已复制'); });
+        td.appendChild(iconButton('wb-cell-expand', ICON.expand, '查看/编辑完整内容', function () {
+          promptInput('编辑「' + col.title + '」（Ctrl/⌘ + Enter 保存）', row.cells[col.id] || '', function (value) {
+            row.cells[col.id] = value;
+            cell.textContent = value;
+            tr.setAttribute('data-search', rowText(row));
+            persist();
+            applyFilter();
+          }, true);
         }));
-        if (colIndex === 1) {
+        td.appendChild(iconButton('wb-cell-copy', ICON.copy, '复制这个值', function () {
+          copyText(row.cells[col.id] || '', function () { showCopyIndicator(); });
+        }));
+        if (dateCol && col.id === dateCol.id) {
           td.appendChild(iconButton('wb-cell-today', ICON.calendar, '把日期改成今天', function () {
             row.cells[col.id] = replaceDate(row.cells[col.id], todayCN());
             cell.textContent = row.cells[col.id];
@@ -500,12 +775,14 @@
         }
         tr.appendChild(td);
       });
+
       var actionTd = document.createElement('td');
       actionTd.className = 'wb-action-col';
       actionTd.appendChild(iconButton('wb-row-delete', ICON.trash, '删除这一行', function () {
-        confirmAction('确定删除这一行吗？', function () {
+        confirmAction('删除行', '确定删除这一行吗？', function () {
           var idx = tab.rows.indexOf(row);
           if (idx >= 0) tab.rows.splice(idx, 1);
+          selectedRowIds.delete(row.id);
           persist();
           rerender();
         });
@@ -526,17 +803,39 @@
     wrapper.appendChild(wrap);
   }
 
+  function updateRowSelection() {
+    document.querySelectorAll('.wb-table tbody tr[data-row-id]').forEach(function (tr) {
+      var selected = selectedRowIds.has(tr.getAttribute('data-row-id'));
+      tr.classList.toggle('selected', selected);
+      var box = tr.querySelector('.wb-checkbox');
+      if (box) box.classList.toggle('checked', selected);
+    });
+  }
+
   function render(appState, context) {
     state = appState;
     ctx = context;
     ensureState(state);
+    autoUpdateDates();
+    closeGapPopover();
+
     var root = document.createElement('div');
     root.className = 'wb-view';
+    root.style.setProperty('--wb-row-gap', state.workbook.ui.rowGap + 'px');
+    root.style.setProperty('--wb-col-gap', state.workbook.ui.colGap + 'px');
     renderTabs(root);
     renderToolbar(root);
     renderTable(root);
     applyFilter();
+
+    document.addEventListener('mousedown', onOutsideClick, true);
     return root;
+  }
+
+  function onOutsideClick(event) {
+    if (gapPopover && !gapPopover.contains(event.target) && !event.target.closest('.wb-tool-icon')) {
+      closeGapPopover();
+    }
   }
 
   window.WorkbookDock = {

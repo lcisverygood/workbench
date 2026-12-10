@@ -4,7 +4,6 @@
    ============================================================ */
 
 /* ---------- 1. 左侧 Dock 鼠标聚光灯 ---------- */
-/* 一层柔和白色光团跟随鼠标，只在 Dock 玻璃条内显示 */
 .dock-spotlight {
   position: absolute;
   inset: 0;
@@ -29,13 +28,14 @@ body[data-theme="dark"] .dock-spotlight {
     transparent 68%
   );
 }
-/* 让胶囊与按钮浮在光团之上 */
 .dock .dock-liquid-pill { z-index: 1; }
 .dock .dock-list, .dock .dock-item { position: relative; z-index: 2; }
 .dock .dock-brand, .dock .theme-toggle, .dock .dock-help { position: relative; z-index: 2; }
 
 /* ---------- 2. 工作簿视图 ---------- */
 .wb-view {
+  --wb-row-gap: 8px;
+  --wb-col-gap: 10px;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -43,56 +43,70 @@ body[data-theme="dark"] .dock-spotlight {
   gap: 14px;
 }
 
-/* 顶部标签页：横向排列，可拖拽排序 */
+/* 顶部标签页：立体卡片式 */
 .wb-tabs {
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-end;
+  gap: 8px;
   flex-wrap: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 4px 2px 8px;
+  padding: 6px 2px 10px;
+  border-bottom: 1px solid var(--line);
   scrollbar-width: thin;
 }
 .wb-tab {
   position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 7px;
   flex: 0 0 auto;
-  padding: 8px 10px 9px;
-  border-radius: 10px;
-  border: 1px solid transparent;
+  padding: 10px 14px;
+  border-radius: 12px 12px 0 0;
+  border: 1px solid var(--line-strong);
+  border-bottom: none;
   color: var(--muted);
   font-size: 13px;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  background: linear-gradient(180deg, var(--glass-tint), transparent);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 2px 6px rgba(60,50,45,0.06);
+  transition: transform 0.22s ease, color 0.2s, background 0.2s, box-shadow 0.2s;
 }
-.wb-tab:hover { background: var(--hover-bg); color: var(--text); }
-.wb-tab.active {
-  color: var(--accent-strong);
+.wb-tab:hover {
+  color: var(--text);
+  transform: translateY(-2px);
   background: var(--glass-tint-strong);
+}
+.wb-tab.active {
+  color: var(--heading);
+  background: linear-gradient(180deg, var(--glass-tint-strong), var(--glass-tint));
   border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 6px 16px rgba(90,70,60,0.16);
+  transform: translateY(-3px);
   font-weight: 600;
 }
 .wb-tab.active::after {
   content: "";
   position: absolute;
-  left: 12px; right: 12px; bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--accent-strong);
+  left: 0; right: 0; bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--accent);
+  box-shadow: 0 -1px 6px var(--accent-soft);
 }
-.wb-tab.dragging { opacity: 0.45; }
-.wb-tab.drag-over { border-color: var(--accent); background: var(--accent-soft); }
+.wb-tab.dragging { opacity: 0.4; }
+.wb-tab.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .wb-tab-label { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .wb-tab-count {
   font-size: 11px;
-  opacity: 0.7;
+  opacity: 0.65;
   font-variant-numeric: tabular-nums;
+  padding: 2px 6px;
+  border-radius: 8px;
+  background: var(--glass-tint);
 }
 .wb-tab-close {
   width: 18px; height: 18px;
@@ -105,8 +119,9 @@ body[data-theme="dark"] .dock-spotlight {
 .wb-tab-close:hover { opacity: 1 !important; background: var(--danger-soft); color: var(--danger); }
 .wb-tab-add {
   flex: 0 0 auto;
-  width: 30px; height: 30px;
-  border-radius: 9px;
+  width: 32px; height: 32px;
+  margin-bottom: 4px;
+  border-radius: 10px;
   border: 1px dashed var(--line-strong);
   background: transparent;
   color: var(--muted);
@@ -114,10 +129,39 @@ body[data-theme="dark"] .dock-spotlight {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: color 0.2s, border-color 0.2s, background 0.2s;
+  transition: color 0.2s, border-color 0.2s, background 0.2s, transform 0.2s;
 }
-.wb-tab-add:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
+.wb-tab-add:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); }
 .wb-tab-add svg { width: 16px; height: 16px; }
+
+/* 复制成功提示：方框 + 描边倒计时（位于标签栏右侧） */
+.wb-copy-indicator {
+  position: relative;
+  margin-left: auto;
+  align-self: center;
+  width: 132px;
+  height: 34px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent-strong);
+}
+.wb-copy-indicator svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wb-copy-frame { fill: var(--glass-tint); stroke: var(--line-strong); stroke-width: 1; }
+.wb-copy-progress {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+.wb-copy-indicator.running .wb-copy-progress { animation: wb-copy-draw 2.2s linear forwards; }
+@keyframes wb-copy-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.wb-copy-indicator-text { position: relative; z-index: 1; font-size: 12px; font-weight: 600; }
+.wb-copy-indicator.running .wb-copy-indicator-text { animation: wb-copy-fade 2.2s ease forwards; }
+@keyframes wb-copy-fade { 0%,80% { opacity: 1; } 100% { opacity: 0; } }
 
 /* 工具栏：搜索框 + 操作按钮 */
 .wb-toolbar {
@@ -173,19 +217,42 @@ body[data-theme="dark"] .dock-spotlight {
 }
 .wb-btn:hover { background: var(--hover-bg); border-color: var(--accent); transform: translateY(-1px); }
 .wb-btn svg { width: 16px; height: 16px; }
-.wb-btn-primary {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff;
-}
+.wb-btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 .wb-btn-primary:hover { background: var(--accent-strong); color: #fff; }
 body[data-theme="light"] .wb-btn-primary { color: #fff; }
+.wb-btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.wb-btn-danger:hover { filter: brightness(0.94); color: #fff; }
 .wb-btn-ghost { background: transparent; }
-.wb-filter-tip {
-  font-size: 12px;
-  color: var(--accent);
-  padding-left: 2px;
+.wb-tool-icon { width: 36px; height: 36px; margin-left: auto; }
+.wb-filter-tip { font-size: 12px; color: var(--accent); padding-left: 2px; }
+
+/* 间距设置弹层 */
+.wb-gap-popover {
+  position: fixed;
+  z-index: 900;
+  width: 230px;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--glass-border);
+  background: linear-gradient(160deg, var(--modal-grad-1), var(--modal-grad-2));
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: var(--modal-shadow);
+  color: var(--text);
 }
+.wb-gap-title { font-size: 14px; font-weight: 600; margin-bottom: 14px; }
+.wb-gap-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: var(--secondary-text);
+}
+.wb-gap-row > span { flex: 0 0 44px; }
+.wb-gap-range { flex: 1; accent-color: var(--accent); }
+.wb-gap-value { flex: 0 0 34px; text-align: right; font-style: normal; font-variant-numeric: tabular-nums; }
+.wb-gap-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
 
 /* 数据表格 */
 .wb-table-wrap {
@@ -207,7 +274,7 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
 .wb-table th, .wb-table td {
   border-bottom: 1px solid var(--line);
   border-right: 1px solid var(--line);
-  padding: 7px 8px;
+  padding: var(--wb-row-gap) var(--wb-col-gap);
   vertical-align: top;
   text-align: left;
 }
@@ -235,6 +302,35 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
   background: var(--accent-soft);
 }
 .wb-table tbody tr:hover td { background: var(--hover-bg); }
+.wb-table tbody tr.selected td { background: var(--accent-soft); }
+.wb-table tbody tr.drag-over td { box-shadow: inset 0 2px 0 var(--accent); }
+
+/* 行勾选列 */
+.wb-check-col { width: 40px; text-align: center; padding-left: 8px; padding-right: 8px; }
+.wb-checkbox {
+  width: 20px; height: 20px;
+  border-radius: 6px;
+  border: 1.6px solid var(--line-strong);
+  background: var(--input-bg);
+  color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  cursor: grab;
+  transition: background 0.18s, border-color 0.18s, color 0.18s, transform 0.18s;
+  vertical-align: middle;
+}
+.wb-checkbox svg { width: 14px; height: 14px; }
+.wb-checkbox:hover { border-color: #34c759; transform: scale(1.08); }
+.wb-checkbox.checked {
+  background: #34c759;
+  border-color: #34c759;
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(52,199,89,0.35);
+}
+.wb-check-col.dragging { opacity: 0.45; }
+
 .wb-cell-text {
   display: block;
   min-width: 120px;
@@ -248,10 +344,7 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
   padding: 2px 4px;
   margin: -2px -4px;
 }
-.wb-cell-text:focus {
-  background: var(--input-focus-bg);
-  box-shadow: 0 0 0 1px var(--accent);
-}
+.wb-cell-text:focus { background: var(--input-focus-bg); box-shadow: 0 0 0 1px var(--accent); }
 .wb-icon-btn {
   width: 22px; height: 22px;
   border-radius: 6px;
@@ -268,25 +361,19 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
 }
 .wb-icon-btn svg { width: 14px; height: 14px; }
 .wb-icon-btn:hover { color: var(--accent); background: var(--accent-soft); }
-.wb-cell-copy, .wb-cell-today {
-  margin-left: 4px;
-  opacity: 0;
-}
+.wb-cell-copy, .wb-cell-today, .wb-cell-expand { margin-left: 4px; opacity: 0; }
 .wb-table td:hover .wb-cell-copy,
 .wb-table td:hover .wb-cell-today,
-.wb-cell-copy:focus, .wb-cell-today:focus { opacity: 0.8; }
+.wb-table td:hover .wb-cell-expand,
+.wb-cell-copy:focus, .wb-cell-today:focus, .wb-cell-expand:focus { opacity: 0.85; }
 .wb-cell-today:hover { color: var(--accent-strong); }
 .wb-col-rename, .wb-col-delete { margin-left: 4px; opacity: 0.55; }
 .wb-col-delete:hover { color: var(--danger); background: var(--danger-soft); opacity: 1; }
 .wb-action-col { width: 34px; text-align: center; }
 .wb-row-delete:hover { color: var(--danger); background: var(--danger-soft); }
-.wb-empty {
-  padding: 40px 20px;
-  text-align: center;
-  color: var(--muted);
-}
+.wb-empty { padding: 40px 20px; text-align: center; color: var(--muted); }
 
-/* ---------- 3. 输入弹窗 ---------- */
+/* ---------- 3. 输入 / 确认弹窗 ---------- */
 .wb-prompt-backdrop {
   position: fixed;
   inset: 0;
@@ -298,18 +385,21 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
 }
-.wb-prompt {
+.wb-prompt, .wb-confirm {
   width: min(420px, 86vw);
-  padding: 22px;
+  padding: 24px;
   border-radius: 18px;
   border: 1px solid var(--glass-border);
   background: linear-gradient(160deg, var(--modal-grad-1), var(--modal-grad-2));
   box-shadow: var(--modal-shadow);
   color: var(--text);
+  animation: wb-pop-in 0.26s ease;
 }
-.wb-prompt-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
+@keyframes wb-pop-in { from { transform: scale(0.94) translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.wb-prompt-title, .wb-confirm-title { font-size: 15px; font-weight: 600; margin-bottom: 14px; }
 .wb-prompt-input {
   width: 100%;
+  box-sizing: border-box;
   height: 40px;
   padding: 0 12px;
   border-radius: 10px;
@@ -318,11 +408,23 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
   color: var(--text);
   outline: none;
   font-size: 14px;
+  font-family: inherit;
 }
 .wb-prompt-input:focus { border-color: var(--accent); background: var(--input-focus-bg); }
-.wb-prompt-actions {
+.wb-prompt-textarea { height: 220px; padding: 10px 12px; line-height: 1.55; resize: vertical; }
+.wb-prompt-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+.wb-confirm { text-align: center; width: min(380px, 86vw); }
+.wb-confirm-icon {
+  width: 52px; height: 52px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
   display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 18px;
+  align-items: center;
+  justify-content: center;
+  color: var(--danger);
+  background: var(--danger-soft);
 }
+.wb-confirm-icon svg { width: 26px; height: 26px; }
+.wb-confirm-title { margin-bottom: 8px; }
+.wb-confirm-message { font-size: 13px; color: var(--muted); line-height: 1.55; }
+.wb-confirm .wb-prompt-actions { justify-content: center; }
