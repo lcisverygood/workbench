@@ -43,16 +43,15 @@ body[data-theme="dark"] .dock-spotlight {
   gap: 14px;
 }
 
-/* 顶部标签页：立体卡片式 */
+/* 顶部标签页：饱满实色胶囊，高对比、立体（不使用透明渐变，避免融进背景） */
 .wb-tabs {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
   flex-wrap: nowrap;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 6px 2px 10px;
-  border-bottom: 1px solid var(--line);
+  padding: 8px 4px 12px;
   scrollbar-width: thin;
 }
 .wb-tab {
@@ -61,53 +60,58 @@ body[data-theme="dark"] .dock-spotlight {
   align-items: center;
   gap: 7px;
   flex: 0 0 auto;
-  padding: 10px 14px;
-  border-radius: 12px 12px 0 0;
+  height: 38px;
+  padding: 0 15px;
+  border-radius: 11px;
   border: 1px solid var(--line-strong);
-  border-bottom: none;
-  color: var(--muted);
+  color: #6b5747;
   font-size: 13px;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  background: linear-gradient(180deg, var(--glass-tint), transparent);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 2px 6px rgba(60,50,45,0.06);
-  transition: transform 0.22s ease, color 0.2s, background 0.2s, box-shadow 0.2s;
+  background: rgba(255, 253, 249, 0.9);
+  box-shadow: 0 2px 7px rgba(126, 88, 68, 0.12), inset 0 1px 0 rgba(255,255,255,0.9);
+  transition: transform 0.2s ease, color 0.2s, background 0.2s, box-shadow 0.2s, border-color 0.2s;
+}
+body[data-theme="dark"] .wb-tab {
+  color: #c3d0e6;
+  background: rgba(46, 56, 80, 0.92);
+  border-color: rgba(255,255,255,0.14);
+  box-shadow: 0 2px 7px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.08);
 }
 .wb-tab:hover {
-  color: var(--text);
+  color: #3d2b1f;
   transform: translateY(-2px);
-  background: var(--glass-tint-strong);
+  box-shadow: 0 5px 14px rgba(126, 88, 68, 0.2), inset 0 1px 0 rgba(255,255,255,0.95);
 }
+body[data-theme="dark"] .wb-tab:hover { color: #fff; box-shadow: 0 5px 14px rgba(0,0,0,0.36); }
 .wb-tab.active {
-  color: var(--heading);
-  background: linear-gradient(180deg, var(--glass-tint-strong), var(--glass-tint));
-  border-color: var(--glass-border);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.5), 0 6px 16px rgba(90,70,60,0.16);
+  color: #ffffff;
+  background: linear-gradient(145deg, var(--accent), var(--accent-strong));
+  border-color: var(--accent-strong);
+  box-shadow: 0 7px 18px rgba(182, 114, 75, 0.34), inset 0 1px 0 rgba(255,255,255,0.28);
   transform: translateY(-3px);
   font-weight: 600;
 }
-.wb-tab.active::after {
-  content: "";
-  position: absolute;
-  left: 0; right: 0; bottom: -1px;
-  height: 3px;
-  border-radius: 3px 3px 0 0;
-  background: var(--accent);
-  box-shadow: 0 -1px 6px var(--accent-soft);
+body[data-theme="dark"] .wb-tab.active {
+  color: #ffffff;
+  background: linear-gradient(145deg, #7d9fd8, #5b7fc4);
+  border-color: #5b7fc4;
+  box-shadow: 0 7px 18px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.25);
 }
 .wb-tab.dragging { opacity: 0.4; }
 .wb-tab.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 .wb-tab-label { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .wb-tab-count {
   font-size: 11px;
-  opacity: 0.65;
   font-variant-numeric: tabular-nums;
-  padding: 2px 6px;
+  padding: 2px 7px;
   border-radius: 8px;
-  background: var(--glass-tint);
+  background: rgba(126, 88, 68, 0.12);
+  color: #6b5747;
 }
+.wb-tab.active .wb-tab-count { background: rgba(255,255,255,0.24); color: #ffffff; }
 .wb-tab-close {
   width: 18px; height: 18px;
   border-radius: 5px;
@@ -115,22 +119,23 @@ body[data-theme="dark"] .dock-spotlight {
   opacity: 0;
   margin-left: 2px;
 }
-.wb-tab:hover .wb-tab-close { opacity: 0.7; }
-.wb-tab-close:hover { opacity: 1 !important; background: var(--danger-soft); color: var(--danger); }
+.wb-tab:hover .wb-tab-close { opacity: 0.65; }
+.wb-tab-close:hover { opacity: 1 !important; background: rgba(217,64,64,0.16); color: var(--danger); }
+.wb-tab.active .wb-tab-close:hover { background: rgba(255,255,255,0.25); color: #fff; }
 .wb-tab-add {
   flex: 0 0 auto;
-  width: 32px; height: 32px;
-  margin-bottom: 4px;
+  width: 34px; height: 34px;
   border-radius: 10px;
   border: 1px dashed var(--line-strong);
-  background: transparent;
-  color: var(--muted);
+  background: rgba(255, 253, 249, 0.7);
+  color: #8a7562;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: color 0.2s, border-color 0.2s, background 0.2s, transform 0.2s;
 }
+body[data-theme="dark"] .wb-tab-add { background: rgba(46,56,80,0.7); color: #a8b6cf; }
 .wb-tab-add:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); }
 .wb-tab-add svg { width: 16px; height: 16px; }
 
