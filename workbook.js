@@ -115,7 +115,7 @@
     return getTab(state.workbook, state.workbook.activeTabId) || state.workbook.tabs[0];
   }
 
-  /* 自动识别日期列：内容是 mm/dd/yy Echo... 的列得分最高 */
+  /* 自动识别日期列：内容命中 mm/dd/yy Echo 优先；否则按列标题兜底（方便空的新标签页） */
   function detectDateColumn(tab) {
     var best = null;
     var bestScore = 0;
@@ -128,7 +128,12 @@
       });
       if (score > bestScore) { bestScore = score; best = col; }
     });
-    return bestScore >= 1 ? best : null;
+    if (bestScore >= 1) return best;
+    // 兜底：标题含「日期 / Echo / date」的列（新标签页尚无数据时也能识别）
+    var byTitle = tab.columns.find(function (col) {
+      return /日期|echo|date/i.test(String(col.title || ''));
+    });
+    return byTitle || null;
   }
 
   function replaceDate(value, today) {
@@ -283,6 +288,31 @@
     setTimeout(function () { input.focus(); input.select(); }, 0);
   }
 
+  /* 把一行从当前标签页移动到目标标签页（按列标题匹配单元格） */
+  function moveRowToTab(rowId, targetTab) {
+    var sourceTab = activeTab();
+    if (!sourceTab || sourceTab.id === targetTab.id) return;
+    var idx = sourceTab.rows.findIndex(function (r) { return r.id === rowId; });
+    if (idx < 0) return;
+    var moved = sourceTab.rows.splice(idx, 1)[0];
+    // 按标题建索引：目标列 ← 源列同标题的值
+    var valueByTitle = {};
+    sourceTab.columns.forEach(function (col) {
+      valueByTitle[col.title] = escapeText(moved.cells[col.id]);
+    });
+    var cells = {};
+    targetTab.columns.forEach(function (col) {
+      cells[col.id] = (valueByTitle[col.title] != null ? valueByTitle[col.title] : '');
+    });
+    targetTab.rows.push({ id: rowId, cells: cells });
+    state.workbook.activeTabId = targetTab.id;
+    searchQuery = '';
+    selectedRowIds.clear();
+    persist();
+    rerender();
+    toast('已移动 1 行到「' + targetTab.name + '」');
+  }
+
   function rerender() {
     if (!ctx || typeof ctx.render !== 'function') return;
     ctx.render();
@@ -373,7 +403,9 @@
         document.querySelectorAll('.wb-tab').forEach(function (node) { node.classList.remove('drag-over'); });
       });
       el.addEventListener('dragover', function (event) {
-        if (!dragTabId || dragTabId === tab.id) return;
+        // 标签排序 或 行跨标签移动，都允许 drop
+        if (dragTabId === tab.id) return;
+        if (!dragTabId && !dragRowId) return;
         event.preventDefault();
         el.classList.add('drag-over');
       });
@@ -381,6 +413,13 @@
       el.addEventListener('drop', function (event) {
         event.preventDefault();
         el.classList.remove('drag-over');
+        // 情况一：拖的是「行」→ 移动到本标签页
+        if (dragRowId) {
+          moveRowToTab(dragRowId, tab);
+          dragRowId = null;
+          return;
+        }
+        // 情况二：拖的是「标签页」→ 排序
         if (!dragTabId || dragTabId === tab.id) return;
         var from = state.workbook.tabs.findIndex(function (t) { return t.id === dragTabId; });
         var to = state.workbook.tabs.indexOf(tab);
@@ -404,6 +443,11 @@
         tab.columns = first.columns.map(function (col) {
           return { id: newId('wb-col'), title: col.title };
         });
+        // 每个新标签都保证有「日期 / Echo」列，作为默认日期列
+        var hasDate = tab.columns.some(function (col) { return /日期|echo|date/i.test(String(col.title || '')); });
+        if (!hasDate) {
+          tab.columns.unshift({ id: newId('wb-col'), title: '日期 / Echo' });
+        }
         var empty = {};
         tab.columns.forEach(function (col) { empty[col.id] = ''; });
         tab.rows.push({ id: newId('wb-row'), cells: empty });
@@ -528,6 +572,26 @@
     });
     bar.appendChild(addRow);
 
+    var bulkDelete = document.createElement('button');
+    bulkDelete.type = 'button';
+    bulkDelete.className = 'wb-btn wb-btn-danger wb-bulk-delete';
+    bulkDelete.innerHTML = ICON.trash + '<span>删除选中</span>';
+    bulkDelete.title = '删除所有勾选的行';
+    bulkDelete.hidden = true;
+    bulkDelete.addEventListener('click', function () {
+      var count = selectedRowIds.size;
+      if (!count) return;
+      confirmAction('批量删除行', '确定删除选中的 ' + count + ' 行吗？此操作不可撤销。', function () {
+        var tab = activeTab();
+        tab.rows = tab.rows.filter(function (row) { return !selectedRowIds.has(row.id); });
+        selectedRowIds.clear();
+        persist();
+        rerender();
+        toast('已删除 ' + count + ' 行');
+      });
+    });
+    bar.appendChild(bulkDelete);
+
     var dateBtn = document.createElement('button');
     dateBtn.type = 'button';
     dateBtn.className = 'wb-btn';
@@ -536,7 +600,7 @@
     dateBtn.addEventListener('click', function () {
       var tab = activeTab();
       var col = detectDateColumn(tab);
-      if (!col) { toast('没有找到日期列（需含 mm/dd/yy Echo 格式数据）'); return; }
+      if (!col) { toast('没有找到日期列（可添加名为「日期 / Echo」的纵列）'); return; }
       var today = todayCN();
       tab.rows.forEach(function (row) {
         row.cells[col.id] = replaceDate(row.cells[col.id], today);
@@ -669,11 +733,44 @@
       tr.dataset.rowId = row.id;
       tr.setAttribute('data-search', rowText(row));
       if (selectedRowIds.has(row.id)) tr.classList.add('selected');
+      if (typeof row.heightExtra === 'number' && row.heightExtra !== 0) {
+        tr.style.height = (96 + row.heightExtra) + 'px';
+      }
 
       // 行勾选 + 拖拽手柄
       var checkTd = document.createElement('td');
       checkTd.className = 'wb-check-col';
       checkTd.draggable = true;
+      // 行高拖拽手柄：位于本行底部（用户截图红框位置），上下拖动调整该行高度
+      var resizer = document.createElement('div');
+      resizer.className = 'wb-row-resizer';
+      resizer.title = '上下拖动调整本行高度';
+      resizer.addEventListener('mousedown', function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        checkTd.draggable = false; // 避免拖手柄时触发整行 HTML5 拖拽
+        var startY = event.clientY;
+        var startExtra = (typeof row.heightExtra === 'number') ? row.heightExtra : 0;
+        tr.style.height = (96 + startExtra) + 'px';
+        function onMove(e) {
+          var delta = e.clientY - startY;
+          var extra = Math.max(-50, Math.min(400, startExtra + delta));
+          tr.style.height = (96 + extra) + 'px';
+        }
+        function onUp(e) {
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup', onUp);
+          checkTd.draggable = true;
+          var delta = e.clientY - startY;
+          var extra = Math.max(-50, Math.min(400, startExtra + delta));
+          row.heightExtra = extra;
+          if (extra === 0) delete row.heightExtra;
+          persist();
+        }
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+      });
+      checkTd.appendChild(resizer);
       var check = document.createElement('button');
       check.type = 'button';
       check.className = 'wb-checkbox' + (selectedRowIds.has(row.id) ? ' checked' : '');
@@ -685,6 +782,7 @@
         else selectedRowIds.add(row.id);
         check.classList.toggle('checked', selectedRowIds.has(row.id));
         tr.classList.toggle('selected', selectedRowIds.has(row.id));
+        updateBulkDelete();
       });
       checkTd.appendChild(check);
       checkTd.addEventListener('dragstart', function (event) {
@@ -810,6 +908,16 @@
       var box = tr.querySelector('.wb-checkbox');
       if (box) box.classList.toggle('checked', selected);
     });
+    updateBulkDelete();
+  }
+
+  function updateBulkDelete() {
+    var btn = document.querySelector('.wb-bulk-delete');
+    if (!btn) return;
+    var count = selectedRowIds.size;
+    btn.hidden = count === 0;
+    var label = btn.querySelector('span');
+    if (label) label.textContent = '删除选中' + (count ? ' (' + count + ')' : '');
   }
 
   function render(appState, context) {
@@ -827,6 +935,7 @@
     renderToolbar(root);
     renderTable(root);
     applyFilter();
+    updateBulkDelete();
 
     document.addEventListener('mousedown', onOutsideClick, true);
     return root;

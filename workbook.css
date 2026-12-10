@@ -313,7 +313,27 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
 .wb-table tbody tr.drag-over td { box-shadow: inset 0 2px 0 var(--accent); }
 
 /* 行勾选列 */
-.wb-check-col { width: 40px; text-align: center; padding-left: 8px; padding-right: 8px; }
+.wb-check-col { position: relative; width: 40px; text-align: center; padding-left: 8px; padding-right: 8px; }
+/* 行高拖拽手柄：贴在本行底部，hover 显示一条可抓取的横条 */
+.wb-row-resizer {
+  position: absolute;
+  left: 0; right: 0; bottom: -2px;
+  height: 10px;
+  cursor: row-resize;
+  z-index: 3;
+}
+.wb-row-resizer::after {
+  content: "";
+  position: absolute;
+  left: 8px; right: 8px; bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.wb-check-col:hover .wb-row-resizer::after { opacity: 0.5; }
+.wb-row-resizer:hover::after { opacity: 0.9; height: 3px; }
 .wb-checkbox {
   width: 20px; height: 20px;
   border-radius: 6px;
