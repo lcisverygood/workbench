@@ -214,6 +214,33 @@ ipcMain.on('note:close', function (_event, id) {
 });
 
 /* ---------- 工作簿「钉桌面」：只读快照小窗（可拖动、可置顶、可关闭） ---------- */
+
+/* 跨钉窗「接力选择」会话：目标行 + 中文备注 + 原因，用于回填预览（不改动原始数据） */
+let wbPinSession = { target: null, cn: null, reason: null, skipReason: false, scene: null };
+
+function wbPinScene(title) {
+  const t = String(title || '');
+  if (/stockx/i.test(t)) return 'stockx';
+  if (/goat/i.test(t)) return 'goat';
+  return null;
+}
+function wbPinSessionView() {
+  return {
+    target: wbPinSession.target ? { pinId: wbPinSession.target.pinId, rowIndex: wbPinSession.target.rowIndex } : null,
+    cn: wbPinSession.cn ? { pinId: wbPinSession.cn.pinId, rowIndex: wbPinSession.cn.rowIndex, colIndex: wbPinSession.cn.colIndex } : null,
+    reason: wbPinSession.reason ? { pinId: wbPinSession.reason.pinId, rowIndex: wbPinSession.reason.rowIndex, colIndex: wbPinSession.reason.colIndex } : null,
+    skipReason: !!wbPinSession.skipReason,
+    scene: wbPinSession.scene,
+    ready: !!(wbPinSession.target && wbPinSession.cn && (wbPinSession.skipReason || wbPinSession.reason))
+  };
+}
+function broadcastWbPinSession() {
+  const payload = wbPinSessionView();
+  for (const win of wbPinWindows.values()) {
+    try { if (win && !win.isDestroyed()) win.webContents.send('wbpin:session', payload); } catch (error) { /* noop */ }
+  }
+}
+
 function findWbPinWindow(id) {
   const win = wbPinWindows.get(id);
   return win && !win.isDestroyed() ? win : null;
@@ -265,9 +292,20 @@ ipcMain.handle('wbpin:openWindow', async function (_event, pin) {
   wbPinWindows.set(pin.id, win);
   win.loadFile(WBPIN_HTML);
   win.webContents.once('did-finish-load', function () {
-    if (!win.isDestroyed()) win.webContents.send('wbpin:data', pin);
+    if (!win.isDestroyed()) {
+      win.webContents.send('wbpin:data', pin);
+      win.webContents.send('wbpin:session', wbPinSessionView());
+    }
   });
-  win.on('closed', function () { wbPinWindows.delete(pin.id); });
+  win.on('closed', function () {
+    wbPinWindows.delete(pin.id);
+    // 会话里若引用了被关闭的窗，清掉对应选择并广播
+    let changed = false;
+    if (wbPinSession.target && wbPinSession.target.pinId === pin.id) { wbPinSession.target = null; changed = true; }
+    if (wbPinSession.cn && wbPinSession.cn.pinId === pin.id) { wbPinSession.cn = null; changed = true; }
+    if (wbPinSession.reason && wbPinSession.reason.pinId === pin.id) { wbPinSession.reason = null; changed = true; }
+    if (changed) broadcastWbPinSession();
+  });
   return true;
 });
 
@@ -286,6 +324,132 @@ ipcMain.on('wbpin:close', function (_event, id) {
 
 ipcMain.on('wbpin:copy', function (_event, text) {
   try { clipboard.writeText(String(text == null ? '' : text)); } catch (error) { /* noop */ }
+});
+
+/* --- 跨窗接力选择 --- */
+// 目标窗选中一行：记录该行快照与场景；换目标行时清空备注侧选择
+ipcMain.on('wbpin:select-target', function (_event, payload) {
+  if (!payload || !payload.pinId) return;
+  const scene = wbPinScene(payload.title);
+  wbPinSession.target = {
+    pinId: payload.pinId,
+    rowIndex: payload.rowIndex,
+    title: payload.title || '',
+    cells: payload.cells || {}
+  };
+  wbPinSession.cn = null;
+  wbPinSession.reason = null;
+  wbPinSession.scene = scene;
+  // StockX：仅当该行 Return reason 为空时，才需要选「失败原因」列
+  wbPinSession.skipReason = scene === 'stockx' ? returnReasonHasData(wbPinSession.target.cells) : false;
+  broadcastWbPinSession();
+});
+
+// 备注窗选中一个单元格：kind = cn | reason
+ipcMain.on('wbpin:select-cell', function (_event, payload) {
+  if (!payload || !payload.pinId) return;
+  if (!wbPinSession.target) return; // 必须先选目标行
+  const item = {
+    pinId: payload.pinId,
+    rowIndex: payload.rowIndex,
+    colIndex: payload.colIndex,
+    value: payload.value == null ? '' : String(payload.value)
+  };
+  if (payload.kind === 'cn') wbPinSession.cn = item;
+  else if (payload.kind === 'reason') wbPinSession.reason = item;
+  broadcastWbPinSession();
+});
+
+ipcMain.on('wbpin:session-clear', function () {
+  wbPinSession = { target: null, cn: null, reason: null, skipReason: false, scene: null };
+  broadcastWbPinSession();
+});
+
+function findCellByTitle(cells, matcher) {
+  if (!cells) return '';
+  const key = Object.keys(cells).find(function (k) { return matcher(String(k)); });
+  return key ? String(cells[key] == null ? '' : cells[key]) : '';
+}
+function echoCellText(cells) {
+  return findCellByTitle(cells, function (t) { return /日期|echo/i.test(t); });
+}
+function reasonCellText(cells) {
+  return findCellByTitle(cells, function (t) { return /reason|原因|备注/i.test(t); });
+}
+function returnReasonHasData(cells) {
+  const text = echoCellText(cells);
+  const lines = text.split('\n');
+  return lines.some(function (line) {
+    if (!/return\s*reason/i.test(line)) return false;
+    const colon = Math.max(line.indexOf(':'), line.indexOf('：'));
+    if (colon < 0) return false;
+    return line.slice(colon + 1).trim() !== '';
+  });
+}
+
+// 把中文备注填进 Echo 文本的括号里：（）→（内容）；无括号则原样返回
+function fillEchoBracket(text, note) {
+  const s = String(text == null ? '' : text);
+  const m = s.match(/（\s*）|\(\s*\)/);
+  if (!m) return s;
+  const bracket = m[0].indexOf('（') >= 0 ? '）' : ')';
+  const open = m[0].slice(0, 1);
+  return s.replace(m[0], open + note + bracket);
+}
+// 把原因填到含 reason 的那一行「:」后面；若该行已有内容则跳过，否则插到冒号后
+function fillReasonLine(text, reason) {
+  const lines = String(text == null ? '' : text).split('\n');
+  let done = false;
+  const out = lines.map(function (line) {
+    if (done) return line;
+    if (!/reason/i.test(line)) return line;
+    const colon = Math.max(line.lastIndexOf(':'), line.lastIndexOf('：'));
+    if (colon < 0) return line;
+    const tail = line.slice(colon + 1).trim();
+    if (tail !== '') return line; // 原本已有内容，保持不动
+    done = true;
+    return line.slice(0, colon + 1) + reason;
+  });
+  return out.join('\n');
+}
+
+// 生成回填预览（只读，返回给备注窗弹窗展示，不写回任何数据）
+ipcMain.handle('wbpin:session-generate', async function () {
+  const s = wbPinSession;
+  if (!s.target) return { ok: false, message: '请先在 StockX / GOAT 钉窗选中一行' };
+  if (!s.cn) return { ok: false, message: '请先在备注窗选中「中文备注」' };
+  if (!s.skipReason && !s.reason) return { ok: false, message: '请再选中一行「原因」' };
+
+  const cells = s.target.cells || {};
+  const note = s.cn.value || '';
+  const reason = s.reason ? s.reason.value : '';
+  const echoText = echoCellText(cells);
+  const mergedEcho = fillEchoBracket(echoText, note);
+  let segments = [];
+
+  if (s.scene === 'goat') {
+    // GOAT：日期/Echo 填中文备注到括号；备注列含 Reason 的行填 goat备注
+    const remarkText = reasonCellText(cells);
+    const mergedRemark = fillReasonLine(remarkText, reason);
+    segments = [
+      { label: '日期 / Echo', value: mergedEcho },
+      { label: '备注', value: mergedRemark }
+    ];
+  } else {
+    // StockX：两处都在「日期 / Echo」同一格里
+    let merged = mergedEcho;
+    if (!s.skipReason) merged = fillReasonLine(merged, reason);
+    segments = [{ label: '日期 / Echo', value: merged }];
+  }
+
+  return {
+    ok: true,
+    scene: s.scene,
+    skipReason: !!s.skipReason,
+    note: note,
+    reason: reason,
+    segments: segments
+  };
 });
 
 /* 工作簿：导入/导出 xlsx */

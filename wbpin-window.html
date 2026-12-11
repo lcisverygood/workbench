@@ -25,9 +25,31 @@
       <table id="wbpTable" class="wbp-table"></table>
       <div id="wbpEmpty" class="wbp-empty" hidden>没有可显示的数据</div>
     </div>
+    <div id="wbpActionBar" class="wbp-action-bar" hidden>
+      <div id="wbpSummary" class="wbp-summary">请先在 StockX / GOAT 钉窗选中一行</div>
+      <div class="wbp-action-buttons">
+        <button id="wbpClearBtn" class="wbp-action-btn wbp-action-ghost" type="button">清空</button>
+        <button id="wbpGenerateBtn" class="wbp-action-btn wbp-action-primary" type="button" disabled>生成回填</button>
+      </div>
+    </div>
     <div id="wbpCopyStack" class="wbp-copy-stack"></div>
-    <div class="wbp-hint">拖动标题栏移动窗口 · 点图钉切换置顶 · 悬停单元格可复制</div>
+    <div id="wbpHint" class="wbp-hint">拖动标题栏移动窗口 · 点图钉切换置顶 · 悬停单元格可复制</div>
   </div>
+
+  <div id="wbpModal" class="wbp-modal" hidden>
+    <div class="wbp-modal-backdrop"></div>
+    <div class="wbp-modal-card">
+      <div class="wbp-modal-head">
+        <span id="wbpModalTitle" class="wbp-modal-title">回填结果</span>
+        <button id="wbpModalClose" class="wbp-modal-close" type="button" title="关闭">×</button>
+      </div>
+      <div id="wbpModalBody" class="wbp-modal-body"></div>
+      <div class="wbp-modal-foot">
+        <button id="wbpModalDone" class="wbp-action-btn wbp-action-primary" type="button">完成</button>
+      </div>
+    </div>
+  </div>
+
   <script src="window-theme.js"></script>
   <script src="wbpin-window.js"></script>
 </body>
