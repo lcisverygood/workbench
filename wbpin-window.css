@@ -374,3 +374,20 @@ body[data-theme="dark"] .wbp-result-label { color: #e6b996; }
 body[data-theme="dark"] .wbp-result-text { color: #dfe6f2; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.16); }
 body[data-theme="dark"] .wbp-result-copy { background: rgba(255, 255, 255, 0.08); color: #e6b996; border-color: rgba(230, 185, 150, 0.4); }
 body[data-theme="dark"] .wbp-result-copy:hover { background: #e6b996; color: #1e2638; }
+
+/* ---------- 目标窗：点选单元格作为回填位置 ---------- */
+.target-role .wbp-table td { cursor: pointer; }
+.target-role .wbp-table td.selected {
+  background: rgba(156, 91, 52, 0.16);
+  box-shadow: inset 0 0 0 2px rgba(156, 91, 52, 0.6);
+}
+.target-role .wbp-table td:hover { background: rgba(255, 255, 255, 0.92); }
+.target-role .wbp-table td.selected:hover { background: rgba(156, 91, 52, 0.22); }
+.wbp-summary-tip { color: #a97a55; font-size: 11px; }
+body[data-theme="dark"] .target-role .wbp-table td.selected {
+  background: rgba(230, 185, 150, 0.18);
+  box-shadow: inset 0 0 0 2px rgba(230, 185, 150, 0.65);
+}
+body[data-theme="dark"] .target-role .wbp-table td:hover { background: rgba(255, 255, 255, 0.08); }
+body[data-theme="dark"] .target-role .wbp-table td.selected:hover { background: rgba(230, 185, 150, 0.24); }
+body[data-theme="dark"] .wbp-summary-tip { color: #d9a87c; }

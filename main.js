@@ -215,8 +215,8 @@ ipcMain.on('note:close', function (_event, id) {
 
 /* ---------- 工作簿「钉桌面」：只读快照小窗（可拖动、可置顶、可关闭） ---------- */
 
-/* 跨钉窗「接力选择」会话：目标行 + 中文备注 + 原因，用于回填预览（不改动原始数据） */
-let wbPinSession = { target: null, cn: null, reason: null, skipReason: false, scene: null };
+/* 跨钉窗「接力选择」会话：目标窗可多选单元格 + 中文备注 + 原因，用于回填预览（不改动原始数据） */
+let wbPinSession = { targets: [], cn: null, reason: null, scene: null };
 
 function wbPinScene(title) {
   const t = String(title || '');
@@ -224,14 +224,18 @@ function wbPinScene(title) {
   if (/goat/i.test(t)) return 'goat';
   return null;
 }
+function samePinCell(a, b) {
+  return !!(a && b && a.pinId === b.pinId && a.rowIndex === b.rowIndex && a.colIndex === b.colIndex);
+}
 function wbPinSessionView() {
   return {
-    target: wbPinSession.target ? { pinId: wbPinSession.target.pinId, rowIndex: wbPinSession.target.rowIndex } : null,
+    targets: wbPinSession.targets.map(function (t) {
+      return { pinId: t.pinId, rowIndex: t.rowIndex, colIndex: t.colIndex, title: t.title };
+    }),
     cn: wbPinSession.cn ? { pinId: wbPinSession.cn.pinId, rowIndex: wbPinSession.cn.rowIndex, colIndex: wbPinSession.cn.colIndex } : null,
     reason: wbPinSession.reason ? { pinId: wbPinSession.reason.pinId, rowIndex: wbPinSession.reason.rowIndex, colIndex: wbPinSession.reason.colIndex } : null,
-    skipReason: !!wbPinSession.skipReason,
     scene: wbPinSession.scene,
-    ready: !!(wbPinSession.target && wbPinSession.cn && (wbPinSession.skipReason || wbPinSession.reason))
+    ready: !!(wbPinSession.targets.length && (wbPinSession.cn || wbPinSession.reason))
   };
 }
 function broadcastWbPinSession() {
@@ -301,7 +305,9 @@ ipcMain.handle('wbpin:openWindow', async function (_event, pin) {
     wbPinWindows.delete(pin.id);
     // 会话里若引用了被关闭的窗，清掉对应选择并广播
     let changed = false;
-    if (wbPinSession.target && wbPinSession.target.pinId === pin.id) { wbPinSession.target = null; changed = true; }
+    const before = wbPinSession.targets.length;
+    wbPinSession.targets = wbPinSession.targets.filter(function (t) { return t.pinId !== pin.id; });
+    if (wbPinSession.targets.length !== before) changed = true;
     if (wbPinSession.cn && wbPinSession.cn.pinId === pin.id) { wbPinSession.cn = null; changed = true; }
     if (wbPinSession.reason && wbPinSession.reason.pinId === pin.id) { wbPinSession.reason = null; changed = true; }
     if (changed) broadcastWbPinSession();
@@ -327,129 +333,105 @@ ipcMain.on('wbpin:copy', function (_event, text) {
 });
 
 /* --- 跨窗接力选择 --- */
-// 目标窗选中一行：记录该行快照与场景；换目标行时清空备注侧选择
-ipcMain.on('wbpin:select-target', function (_event, payload) {
+// 目标窗选中/取消一个单元格：同一个格再点一次即取消；不同格可多选。落点由格子内容决定（括号 / Reason 行）
+ipcMain.on('wbpin:toggle-target', function (_event, payload) {
   if (!payload || !payload.pinId) return;
-  const scene = wbPinScene(payload.title);
-  wbPinSession.target = {
+  const item = {
     pinId: payload.pinId,
     rowIndex: payload.rowIndex,
+    colIndex: payload.colIndex,
     title: payload.title || '',
-    cells: payload.cells || {}
+    value: payload.value == null ? '' : String(payload.value)
   };
-  wbPinSession.cn = null;
-  wbPinSession.reason = null;
-  wbPinSession.scene = scene;
-  // StockX：仅当该行 Return reason 为空时，才需要选「失败原因」列
-  wbPinSession.skipReason = scene === 'stockx' ? returnReasonHasData(wbPinSession.target.cells) : false;
+  if (wbPinScene(payload.sceneTitle || payload.title)) wbPinSession.scene = wbPinScene(payload.sceneTitle || payload.title);
+  const idx = wbPinSession.targets.findIndex(function (t) { return samePinCell(t, item); });
+  if (idx >= 0) wbPinSession.targets.splice(idx, 1);
+  else wbPinSession.targets.push(item);
   broadcastWbPinSession();
 });
 
-// 备注窗选中一个单元格：kind = cn | reason
+// 备注窗选中/取消一个单元格：kind = cn | reason，同一个格再点一次即取消
 ipcMain.on('wbpin:select-cell', function (_event, payload) {
   if (!payload || !payload.pinId) return;
-  if (!wbPinSession.target) return; // 必须先选目标行
   const item = {
     pinId: payload.pinId,
     rowIndex: payload.rowIndex,
     colIndex: payload.colIndex,
     value: payload.value == null ? '' : String(payload.value)
   };
-  if (payload.kind === 'cn') wbPinSession.cn = item;
-  else if (payload.kind === 'reason') wbPinSession.reason = item;
+  const field = payload.kind === 'cn' ? 'cn' : (payload.kind === 'reason' ? 'reason' : null);
+  if (!field) return;
+  if (samePinCell(wbPinSession[field], item)) wbPinSession[field] = null;
+  else wbPinSession[field] = item;
   broadcastWbPinSession();
 });
 
 ipcMain.on('wbpin:session-clear', function () {
-  wbPinSession = { target: null, cn: null, reason: null, skipReason: false, scene: null };
+  wbPinSession = { targets: [], cn: null, reason: null, scene: null };
   broadcastWbPinSession();
 });
 
-function findCellByTitle(cells, matcher) {
-  if (!cells) return '';
-  const key = Object.keys(cells).find(function (k) { return matcher(String(k)); });
-  return key ? String(cells[key] == null ? '' : cells[key]) : '';
+// 落点判定：格子文本里有空括号 → 可接中文备注；有 Reason 行 → 可接原因
+function hasEchoBracket(text) {
+  return /（\s*）|\(\s*\)/.test(String(text == null ? '' : text));
 }
-function echoCellText(cells) {
-  return findCellByTitle(cells, function (t) { return /日期|echo/i.test(t); });
-}
-function reasonCellText(cells) {
-  return findCellByTitle(cells, function (t) { return /reason|原因|备注/i.test(t); });
-}
-function returnReasonHasData(cells) {
-  const text = echoCellText(cells);
-  const lines = text.split('\n');
-  return lines.some(function (line) {
-    if (!/return\s*reason/i.test(line)) return false;
-    const colon = Math.max(line.indexOf(':'), line.indexOf('：'));
-    if (colon < 0) return false;
-    return line.slice(colon + 1).trim() !== '';
+function hasReasonLine(text) {
+  return String(text == null ? '' : text).split('\n').some(function (line) {
+    return /reason/i.test(line) && /[:：]/.test(line);
   });
 }
 
-// 把中文备注填进 Echo 文本的括号里：（）→（内容）；无括号则原样返回
+// 把中文备注填进文本的括号里：（）→（内容）；无括号则原样返回
 function fillEchoBracket(text, note) {
   const s = String(text == null ? '' : text);
   const m = s.match(/（\s*）|\(\s*\)/);
   if (!m) return s;
-  const bracket = m[0].indexOf('（') >= 0 ? '）' : ')';
+  const close = m[0].indexOf('（') >= 0 ? '）' : ')';
   const open = m[0].slice(0, 1);
-  return s.replace(m[0], open + note + bracket);
+  return s.replace(m[0], open + note + close);
 }
-// 把原因填到含 reason 的那一行「:」后面；若该行已有内容则跳过，否则插到冒号后
+// 把原因填到含 reason 的那一行「:」后面（直接覆盖原有内容）
 function fillReasonLine(text, reason) {
   const lines = String(text == null ? '' : text).split('\n');
   let done = false;
-  const out = lines.map(function (line) {
-    if (done) return line;
-    if (!/reason/i.test(line)) return line;
+  return lines.map(function (line) {
+    if (done || !/reason/i.test(line)) return line;
     const colon = Math.max(line.lastIndexOf(':'), line.lastIndexOf('：'));
     if (colon < 0) return line;
-    const tail = line.slice(colon + 1).trim();
-    if (tail !== '') return line; // 原本已有内容，保持不动
     done = true;
     return line.slice(0, colon + 1) + reason;
-  });
-  return out.join('\n');
+  }).join('\n');
 }
 
-// 生成回填预览（只读，返回给备注窗弹窗展示，不写回任何数据）
+// 生成回填预览（只读，不写回任何数据）。对每个选中的目标格按其自身内容判定落点，
+// 只回填用户在备注窗选中的项：选了中文备注填括号、选了原因填 Reason 行，可二者都填。
 ipcMain.handle('wbpin:session-generate', async function () {
   const s = wbPinSession;
-  if (!s.target) return { ok: false, message: '请先在 StockX / GOAT 钉窗选中一行' };
-  if (!s.cn) return { ok: false, message: '请先在备注窗选中「中文备注」' };
-  if (!s.skipReason && !s.reason) return { ok: false, message: '请再选中一行「原因」' };
+  if (!s.targets.length) return { ok: false, message: '请先在 StockX / GOAT 钉窗选中要回填的单元格' };
+  if (!s.cn && !s.reason) return { ok: false, message: '请先在备注窗选中「中文备注」或「原因」单元格' };
 
-  const cells = s.target.cells || {};
-  const note = s.cn.value || '';
-  const reason = s.reason ? s.reason.value : '';
-  const echoText = echoCellText(cells);
-  const mergedEcho = fillEchoBracket(echoText, note);
-  let segments = [];
+  const note = s.cn ? (s.cn.value || '') : '';
+  const reason = s.reason ? (s.reason.value || '') : '';
+  const segments = [];
 
-  if (s.scene === 'goat') {
-    // GOAT：日期/Echo 填中文备注到括号；备注列含 Reason 的行填 goat备注
-    const remarkText = reasonCellText(cells);
-    const mergedRemark = fillReasonLine(remarkText, reason);
-    segments = [
-      { label: '日期 / Echo', value: mergedEcho },
-      { label: '备注', value: mergedRemark }
-    ];
-  } else {
-    // StockX：两处都在「日期 / Echo」同一格里
-    let merged = mergedEcho;
-    if (!s.skipReason) merged = fillReasonLine(merged, reason);
-    segments = [{ label: '日期 / Echo', value: merged }];
+  s.targets.forEach(function (t) {
+    const text = String(t.value == null ? '' : t.value);
+    let merged = text;
+    let changed = false;
+    if (note && hasEchoBracket(merged)) { merged = fillEchoBracket(merged, note); changed = true; }
+    if (reason && hasReasonLine(merged)) { merged = fillReasonLine(merged, reason); changed = true; }
+    if (!changed) return;
+    segments.push({
+      label: String(t.title || '单元格') + '（第 ' + (Number(t.rowIndex) + 1) + ' 行）',
+      value: merged,
+      filled: [note && hasEchoBracket(text) ? '中文备注' : null, reason && hasReasonLine(text) ? '原因' : null].filter(Boolean)
+    });
+  });
+
+  if (!segments.length) {
+    return { ok: false, message: '选中的单元格里没有可回填的位置（需含空括号（）或 Reason 行）' };
   }
-
-  return {
-    ok: true,
-    scene: s.scene,
-    skipReason: !!s.skipReason,
-    note: note,
-    reason: reason,
-    segments: segments
-  };
+  return { ok: true, scene: s.scene, note: note, reason: reason, segments: segments };
 });
 
 /* 工作簿：导入/导出 xlsx */

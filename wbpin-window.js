@@ -29,7 +29,7 @@
   let rows = [];
   let role = 'target'; // 'target' = StockX/GOAT 目标窗；'notes' = 备注窗
   let scene = null;    // 'stockx' / 'goat'
-  let session = { target: null, cn: null, reason: null, skipReason: false, ready: false };
+  let session = { targets: [], cn: null, reason: null, ready: false };
 
   function esc(value) {
     return String(value == null ? '' : value)
@@ -113,11 +113,12 @@
     countEl.textContent = rows.length ? '（' + rows.length + ' 行）' : '';
 
     document.body.classList.toggle('notes-role', role === 'notes');
+    document.body.classList.toggle('target-role', role === 'target');
     if (actionBar) actionBar.hidden = role !== 'notes';
     if (hintEl) {
       hintEl.textContent = role === 'notes'
-        ? '点「中文备注」/「原因」单元格选中 · 底部生成回填 · 悬停可复制'
-        : '点任意一行选中该行 · 再到备注窗选内容 · 悬停单元格可复制';
+        ? '点「中文备注」/「原因」格选中，可只选一个 · 底部生成回填 · 悬停可复制'
+        : '点单元格选回填位置（再点取消）· 有括号填中文备注、有 Reason 行填原因 · 悬停可复制';
     }
 
     if (!columns.length || !rows.length) {
@@ -151,13 +152,14 @@
   }
 
   function applySessionHighlight() {
-    table.querySelectorAll('tr, td').forEach(function (el) { el.classList.remove('selected'); });
+    if (table) table.querySelectorAll('tr, td').forEach(function (el) { el.classList.remove('selected'); });
     if (!session) return;
     if (role === 'target') {
-      if (session.target && session.target.pinId === pinId) {
-        const tr = table.querySelector('tr[data-row="' + session.target.rowIndex + '"]');
-        if (tr) tr.classList.add('selected');
-      }
+      (session.targets || []).forEach(function (sel) {
+        if (sel.pinId !== pinId) return;
+        const td = table.querySelector('td[data-row="' + sel.rowIndex + '"][data-col="' + sel.colIndex + '"]');
+        if (td) td.classList.add('selected');
+      });
     } else {
       [['cn', session.cn], ['reason', session.reason]].forEach(function (pair) {
         const sel = pair[1];
@@ -173,39 +175,38 @@
   function renderSummary() {
     if (role !== 'notes') return;
     const parts = [];
-    if (!session || !session.target) {
-      parts.push('① 请先在 StockX / GOAT 钉窗选中一行');
-    } else {
-      parts.push('① 目标行：' + esc(session.target.title || '') + ' 第 ' + (session.target.rowIndex + 1) + ' 行 ✓');
-    }
+    const targets = (session && session.targets) || [];
+    parts.push('① 回填位置：' + (targets.length
+      ? '已选 ' + targets.length + ' 格 ✓'
+      : '请先在 StockX / GOAT 钉窗点选单元格'));
     if (session && session.cn) {
       const v = String(session.cn.value || '').trim();
-      parts.push('② 中文备注：' + (v.length > 16 ? esc(v.slice(0, 16)) + '…' : esc(v)) + ' ✓');
+      parts.push('② 中文备注→括号：' + (v.length > 14 ? esc(v.slice(0, 14)) + '…' : esc(v)) + ' ✓');
     } else {
-      parts.push('② 点选「中文备注」一格');
+      parts.push('② 中文备注：未选（选了才回填括号）');
     }
-    if (session && session.skipReason) {
-      parts.push('③ 该行 Return reason 已有内容，已自动跳过');
-    } else if (session && session.reason) {
+    if (session && session.reason) {
       const v = String(session.reason.value || '').trim();
-      parts.push('③ 原因：' + (v.length > 16 ? esc(v.slice(0, 16)) + '…' : esc(v)) + ' ✓');
+      parts.push('③ 原因→Reason：' + (v.length > 14 ? esc(v.slice(0, 14)) + '…' : esc(v)) + ' ✓');
     } else {
-      parts.push('③ 点选「原因」一格');
+      parts.push('③ 原因：未选（选了才回填 Reason）');
     }
+    parts.push('<span class="wbp-summary-tip">② ③ 选一个或都选均可生成</span>');
     summaryEl.innerHTML = parts.join('<br>');
     generateBtn.disabled = !(session && session.ready);
   }
 
   function openModal(result) {
     modalTitle.textContent = '回填预览（只读 · 可复制）';
-    let html = '';
-    if (result.skipReason) {
-      html += '<div class="wbp-modal-note">该行 Return reason 已有内容，已按规则跳过原因回填。</div>';
-    }
-    (result.segments || []).forEach(function (seg, i) {
+    let html = '<div class="wbp-modal-note">已按你的选择回填：' +
+      (result.note ? '中文备注→括号 ' : '') +
+      (result.reason ? '原因→Reason ' : '') +
+      '（Reason 原有内容将被覆盖）。原始数据未改动。</div>';
+    (result.segments || []).forEach(function (seg) {
       const val = seg.value == null ? '' : String(seg.value);
+      const filled = Array.isArray(seg.filled) && seg.filled.length ? ' · 已填：' + esc(seg.filled.join('、')) : '';
       html += '<div class="wbp-result-item">' +
-        '<div class="wbp-result-label">' + esc(seg.label) + '</div>' +
+        '<div class="wbp-result-label">' + esc(seg.label) + filled + '</div>' +
         '<pre class="wbp-result-text">' + esc(val) + '</pre>' +
         '<button type="button" class="wbp-result-copy" data-copy="' + esc(val) + '">复制这段</button>' +
         '</div>';
@@ -229,17 +230,21 @@
       const td = event.target.closest ? event.target.closest('td[data-row]') : null;
       if (!td) return;
       const ri = Number(td.getAttribute('data-row'));
+      const ci = Number(td.getAttribute('data-col'));
+      const col = columns[ci];
+      if (!col) return;
       if (role === 'target') {
-        const cells = {};
-        columns.forEach(function (col) { cells[col.title] = cellValue(rows[ri], col); });
-        api.selectTarget({ pinId: pinId, rowIndex: ri, title: titleEl.textContent, cells: cells });
+        // 目标窗：点单元格选/取消回填位置，落点由该格内容决定（括号 / Reason 行）
+        api.toggleTarget({
+          pinId: pinId, rowIndex: ri, colIndex: ci,
+          title: col.title, sceneTitle: titleEl.textContent,
+          value: cellValue(rows[ri], col)
+        });
       } else {
-        const col = columns[Number(td.getAttribute('data-col'))];
-        if (!col) return;
         // 备注窗：中文备注列 = cn；其余列一律视为原因列（goat备注 / stockx鉴定失败原因 等）
         const kind = /中文备注/.test(col.title || '') ? 'cn' : 'reason';
         api.selectCell({
-          pinId: pinId, rowIndex: ri, colIndex: Number(td.getAttribute('data-col')),
+          pinId: pinId, rowIndex: ri, colIndex: ci,
           kind: kind, value: cellValue(rows[ri], col)
         });
       }

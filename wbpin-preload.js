@@ -19,8 +19,8 @@ contextBridge.exposeInMainWorld('wbPinApi', {
   copyText: function (text) {
     ipcRenderer.send('wbpin:copy', text);
   },
-  selectTarget: function (payload) {
-    ipcRenderer.send('wbpin:select-target', payload);
+  toggleTarget: function (payload) {
+    ipcRenderer.send('wbpin:toggle-target', payload);
   },
   selectCell: function (payload) {
     ipcRenderer.send('wbpin:select-cell', payload);
