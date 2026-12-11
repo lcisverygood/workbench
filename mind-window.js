@@ -22,6 +22,7 @@
   let collapsed = new Set();
   let scale = 1;
   let dragState = null;
+  let mindOffsets = {}; // path -> {dx,dy}，节点手动移动的偏移量（持久化）
 
   function pushUpdate(patch) {
     if (!api || !noteId) return;
@@ -38,7 +39,7 @@
     tip.textContent = message;
     clearTimeout(tipTimer);
     tipTimer = setTimeout(function () {
-      tip.textContent = '大纲与导图双向同步 · 双击节点编辑 · Tab 子节点 · Enter 同级 · Delete 删除 · 拖到另一节点可改父级';
+      tip.textContent = '大纲与导图双向同步 · 双击节点编辑 · Tab 子节点 · Enter 同级 · Delete 删除 · 拖到空白处移动位置 · 拖到另一节点改父级';
     }, 2200);
   }
 
@@ -136,32 +137,63 @@
     return !!path && !!ancestorPath && path.indexOf(ancestorPath + '-') === 0;
   }
 
-  function layoutTree(root) {
-    const cursor = { y: 26 };
-    let maxDepth = 0;
-    function walk(node, depth) {
-      node.depth = depth;
-      node.x = 26 + depth * 200;
-      maxDepth = Math.max(maxDepth, depth);
-      node._folded = node.children.length > 0 && collapsed.has(node._path);
-      const visible = node._folded ? [] : node.children;
-      if (!visible.length) {
-        node.y = cursor.y;
-        cursor.y += 50;
-        return;
-      }
-      visible.forEach(function (child) { walk(child, depth + 1); });
-      node.y = (visible[0].y + visible[visible.length - 1].y) / 2;
-    }
-    walk(root, 0);
-    return {
-      height: Math.max(cursor.y + 26, 320),
-      width: Math.max(maxDepth * 200 + 250, 620)
-    };
-  }
+  const COL_GAP = 64; // 相邻列之间的留白，避免长文本节点贴在一起
 
   function boxWidth(text) {
     return Math.min(210, Math.max(92, String(text).length * 14 + 28));
+  }
+
+  function nodeOffset(node) {
+    const offset = mindOffsets[node._path];
+    return {
+      dx: offset && Number.isFinite(offset.dx) ? offset.dx : 0,
+      dy: offset && Number.isFinite(offset.dy) ? offset.dy : 0
+    };
+  }
+
+  // 动态列宽：每层 x = 前面各层最大节点宽度之和 + 列间距，
+  // 长文本节点会把后面的列整体推远，不会再与相邻节点贴在一起。
+  function layoutTree(root) {
+    const cursor = { y: 26 };
+    const columnWidths = [];
+    function measure(node, depth) {
+      columnWidths[depth] = Math.max(columnWidths[depth] || 0, boxWidth(node.text));
+      node.children.forEach(function (child) { measure(child, depth + 1); });
+    }
+    measure(root, 0);
+
+    const columnX = [];
+    let x = 26;
+    for (let depth = 0; depth < columnWidths.length; depth += 1) {
+      columnX[depth] = x;
+      x += columnWidths[depth] + COL_GAP;
+    }
+
+    let maxDepth = 0;
+    let maxRight = 620;
+    let maxBottom = 320;
+    function walk(node, depth) {
+      node.depth = depth;
+      maxDepth = Math.max(maxDepth, depth);
+      const offset = nodeOffset(node);
+      node.x = (columnX[depth] || 26) + offset.dx;
+      node._folded = node.children.length > 0 && collapsed.has(node._path);
+      const visible = node._folded ? [] : node.children;
+      if (!visible.length) {
+        node.y = cursor.y + offset.dy;
+        cursor.y += 50;
+      } else {
+        visible.forEach(function (child) { walk(child, depth + 1); });
+        node.y = (visible[0].y + visible[visible.length - 1].y) / 2 + offset.dy;
+      }
+      maxRight = Math.max(maxRight, node.x + boxWidth(node.text));
+      maxBottom = Math.max(maxBottom, node.y + 40);
+    }
+    walk(root, 0);
+    return {
+      height: Math.max(cursor.y + 26, maxBottom, 320),
+      width: Math.max(maxRight + 26, 620)
+    };
   }
 
   // 从当前主题的 CSS 变量取色，深浅切换时节点随之重绘
@@ -333,6 +365,13 @@
     renderMind();
   }
 
+  function resetPositions() {
+    mindOffsets = {};
+    scheduleUpdate({ mindOffsets: mindOffsets });
+    renderMind();
+    showTip('已恢复自动排列');
+  }
+
   function moveSibling(offset) {
     const info = parentInfo(selectedPath);
     if (!info) return;
@@ -453,7 +492,7 @@
     if (dragState.targetPath) group.classList.add('drop-target');
   });
 
-  document.addEventListener('mouseup', function () {
+  document.addEventListener('mouseup', function (event) {
     if (!dragState) return;
     const state = dragState;
     dragState = null;
@@ -464,9 +503,30 @@
       const group = element && element.closest ? element.closest('[data-node]') : null;
       if (group && !state.ghostSet.has(group.dataset.node)) targetPath = group.dataset.node;
     }
+
+    const movedPaths = state.ghostSet ? Array.from(state.ghostSet) : [];
     mindCanvas.classList.remove('dragging');
+
+    if (targetPath && targetPath !== state.path) {
+      // 拖到另一节点上 → 改父级
+      renderMind();
+      reparent(state.path, targetPath);
+      return;
+    }
+
+    // 拖到空白处 → 记录该节点（含子树）的位移，作为手动位置偏移持久化
+    const dx = (event.clientX - state.x) / scale;
+    const dy = (event.clientY - state.y) / scale;
+    movedPaths.forEach(function (path) {
+      const current = mindOffsets[path] || { dx: 0, dy: 0 };
+      mindOffsets[path] = {
+        dx: (Number.isFinite(current.dx) ? current.dx : 0) + dx,
+        dy: (Number.isFinite(current.dy) ? current.dy : 0) + dy
+      };
+    });
+    scheduleUpdate({ mindOffsets: mindOffsets });
     renderMind();
-    if (targetPath && targetPath !== state.path) reparent(state.path, targetPath);
+    if (movedPaths.length) showTip('已移动节点位置（拖到另一节点上仍可改父级）');
   });
 
   mindPanel.querySelectorAll('[data-mind]').forEach(function (button) {
@@ -477,6 +537,7 @@
       else if (action === 'edit') startEdit(selectedPath);
       else if (action === 'delete') deleteNode();
       else if (action === 'collapse') toggleCollapse();
+      else if (action === 'resetpos') resetPositions();
       else if (action === 'up') moveSibling(-1);
       else if (action === 'down') moveSibling(1);
       else if (action === 'zoomout') setScale(scale - 0.1);
@@ -623,7 +684,7 @@
 
   closeBtn.addEventListener('click', function () {
     clearTimeout(saveTimer);
-    pushUpdate({ title: titleInput.value, outline: outlineInput.value, view: currentView, attachments: attachments });
+    pushUpdate({ title: titleInput.value, outline: outlineInput.value, view: currentView, attachments: attachments, mindOffsets: mindOffsets });
     if (api && noteId) api.close(noteId);
   });
 
@@ -643,6 +704,7 @@
       collapsed.clear();
       currentView = note.view === 'outline' ? 'outline' : 'mind';
       attachments = note.attachments || [];
+      mindOffsets = note.mindOffsets && typeof note.mindOffsets === 'object' ? note.mindOffsets : {};
       renderAttachments();
       renderOutlinePreview();
       syncView();
