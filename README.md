@@ -47,7 +47,7 @@
 
 ## 安装与使用
 
-1. 从 [Releases 页面](https://github.com/lcisverygood/workbench/releases/latest) 下载最新版安装包（当前为 `Workbench-1.1.0-Setup.exe`），双击安装
+1. 从 [Releases 页面](https://github.com/lcisverygood/workbench/releases/latest) 下载最新版安装包（当前为 `Workbench-1.4.0-Setup.exe`），双击安装
 2. 安装后从桌面快捷方式启动即可，无需安装 Node.js 或其他环境
 3. Windows 可能提示"未知发布者"，点击"更多信息 → 仍要运行"即可（应用未做代码签名）
 

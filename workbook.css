@@ -254,6 +254,10 @@ body[data-theme="light"] .wb-btn-primary { color: #fff; }
 .wb-btn-danger { background: var(--danger); border-color: var(--danger); color: #fff; }
 .wb-btn-danger:hover { filter: brightness(0.94); color: #fff; }
 .wb-btn-ghost { background: transparent; }
+.wb-pin-btn { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.wb-pin-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.wb-pin-btn svg { width: 15px; height: 15px; }
+.wb-bulk-delete[hidden], .wb-pin-btn[hidden] { display: none; }
 .wb-tool-icon { width: 36px; height: 36px; margin-left: auto; }
 .wb-filter-tip { font-size: 12px; color: var(--accent); padding-left: 2px; }
 
@@ -522,3 +526,52 @@ body.wb-col-resizing { user-select: none; cursor: col-resize; }
 .wb-confirm-title { margin-bottom: 8px; }
 .wb-confirm-message { font-size: 13px; color: var(--muted); line-height: 1.55; }
 .wb-confirm .wb-prompt-actions { justify-content: center; }
+
+/* 导入失败：标题行不匹配的详细提示 */
+.wb-import-error { width: min(560px, 92vw); text-align: left; }
+.wb-import-error .wb-confirm-icon {
+  margin-left: 0;
+  width: 44px; height: 44px; margin-bottom: 12px;
+}
+.wb-import-error .wb-confirm-icon svg { width: 22px; height: 22px; }
+.wb-import-error .wb-confirm-title { margin-bottom: 10px; }
+.wb-import-summary {
+  font-size: 13px; color: var(--danger, #c0392b); font-weight: 600;
+  line-height: 1.6; margin-bottom: 12px;
+}
+.wb-import-lines {
+  margin: 0; padding: 10px 12px 10px 30px;
+  max-height: 240px; overflow: auto;
+  background: var(--glass-tint); border: 1px solid var(--glass-border); border-radius: 10px;
+  font-size: 12.5px; color: var(--text); line-height: 1.7;
+}
+.wb-import-lines li { margin: 3px 0; word-break: break-word; }
+.wb-import-error .wb-prompt-actions { justify-content: flex-end; margin-top: 16px; }
+
+/* 钉桌面：选择要钉的列 */
+.wb-colpick { width: min(400px, 88vw); }
+.wb-colpick-title { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.wb-colpick-hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-bottom: 14px; }
+.wb-colpick-tools { display: flex; gap: 14px; margin-bottom: 8px; }
+.wb-colpick-all, .wb-colpick-none {
+  border: 0; background: transparent; cursor: pointer;
+  color: var(--accent); font-size: 12.5px; padding: 2px 0; font-family: inherit;
+}
+.wb-colpick-all:hover, .wb-colpick-none:hover { text-decoration: underline; }
+.wb-colpick-list {
+  max-height: 280px; overflow-y: auto;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--input-bg);
+  padding: 5px;
+}
+.wb-colpick-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 10px; border-radius: 8px; cursor: pointer;
+  font-size: 13.5px; color: var(--text);
+  transition: background 0.15s;
+}
+.wb-colpick-item:hover { background: var(--hover-bg); }
+.wb-colpick-item input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); flex: 0 0 auto; }
+.wb-colpick-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wb-colpick-ok:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }

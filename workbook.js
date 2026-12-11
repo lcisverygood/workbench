@@ -31,7 +31,10 @@
     check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4.5 4.5L19 7"/></svg>',
     settings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.4" fill="currentColor" stroke="none"/><circle cx="15" cy="17" r="2.4" fill="currentColor" stroke="none"/></svg>',
     expand: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>',
-    alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.5 20h19z"/><path d="M12 9v5M12 17.2v.1"/></svg>'
+    alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.5 20h19z"/><path d="M12 9v5M12 17.2v.1"/></svg>',
+    pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 14v7"/></svg>',
+    import: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M8 11l4 4 4-4"/><path d="M4 17v3h16v-3"/></svg>',
+    export: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 17v3h16v-3"/></svg>'
   };
 
   function newId(prefix) {
@@ -197,7 +200,7 @@
   }
 
   /* 自定义确认弹窗（替代原生 confirm） */
-  function confirmAction(title, message, onYes) {
+  function confirmAction(title, message, onYes, okLabel) {
     var backdrop = document.createElement('div');
     backdrop.className = 'wb-prompt-backdrop';
     var box = document.createElement('div');
@@ -208,12 +211,13 @@
       '<div class="wb-confirm-message"></div>' +
       '<div class="wb-prompt-actions">' +
       '<button type="button" class="wb-btn wb-btn-ghost wb-confirm-cancel">取消</button>' +
-      '<button type="button" class="wb-btn wb-btn-danger wb-confirm-ok">确定删除</button>' +
+      '<button type="button" class="wb-btn wb-btn-danger wb-confirm-ok"></button>' +
       '</div>';
     backdrop.appendChild(box);
     document.body.appendChild(backdrop);
     box.querySelector('.wb-confirm-title').textContent = title;
     box.querySelector('.wb-confirm-message').textContent = message;
+    box.querySelector('.wb-confirm-ok').textContent = okLabel || '确定删除';
     var finished = false;
     function close() {
       if (finished) return;
@@ -280,6 +284,93 @@
       if (event.target === backdrop) close();
     });
     setTimeout(function () { input.focus(); input.select(); }, 0);
+  }
+
+  /* 选择要钉到桌面的列：默认全选，可只勾选部分列（不同标签页可钉不同的列） */
+  function pickColumnsForPin(columns, onOk) {
+    var backdrop = document.createElement('div');
+    backdrop.className = 'wb-prompt-backdrop';
+    var box = document.createElement('div');
+    box.className = 'wb-colpick';
+    box.innerHTML =
+      '<div class="wb-colpick-title">选择要钉的列</div>' +
+      '<div class="wb-colpick-hint">勾选需要钉到桌面的列（不同标签页可钉不同的列）</div>' +
+      '<div class="wb-colpick-tools">' +
+      '<button type="button" class="wb-colpick-all">全选</button>' +
+      '<button type="button" class="wb-colpick-none">全不选</button>' +
+      '</div>' +
+      '<div class="wb-colpick-list"></div>' +
+      '<div class="wb-prompt-actions">' +
+      '<button type="button" class="wb-btn wb-btn-ghost wb-colpick-cancel">取消</button>' +
+      '<button type="button" class="wb-btn wb-btn-primary wb-colpick-ok">钉选</button>' +
+      '</div>';
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+
+    var list = box.querySelector('.wb-colpick-list');
+    var checked = new Set();
+    columns.forEach(function (col, index) {
+      checked.add(col.id); // 默认全选
+      var item = document.createElement('label');
+      item.className = 'wb-colpick-item';
+      var cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = true;
+      cb.dataset.colId = col.id;
+      cb.addEventListener('change', function () {
+        if (cb.checked) checked.add(col.id); else checked.delete(col.id);
+        updateOk();
+      });
+      var span = document.createElement('span');
+      span.className = 'wb-colpick-name';
+      span.textContent = col.title || ('第 ' + (index + 1) + ' 列');
+      item.appendChild(cb);
+      item.appendChild(span);
+      list.appendChild(item);
+    });
+
+    var okBtn = box.querySelector('.wb-colpick-ok');
+    var finished = false;
+    function updateOk() {
+      okBtn.disabled = checked.size === 0;
+      okBtn.textContent = '钉选 (' + checked.size + ' 列)';
+    }
+    updateOk();
+
+    function close() {
+      if (finished) return;
+      finished = true;
+      document.removeEventListener('keydown', onKey, true);
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+    }
+    function submit() {
+      if (!checked.size) { toast('至少勾选一列'); return; }
+      var chosen = columns.filter(function (col) { return checked.has(col.id); });
+      close();
+      onOk(chosen);
+    }
+    function onKey(event) {
+      if (event.key === 'Escape') { event.preventDefault(); close(); }
+      else if (event.key === 'Enter') { event.preventDefault(); submit(); }
+    }
+
+    box.querySelector('.wb-colpick-all').addEventListener('click', function () {
+      checked.clear();
+      list.querySelectorAll('input[type=checkbox]').forEach(function (cb) { cb.checked = true; checked.add(cb.dataset.colId); });
+      updateOk();
+    });
+    box.querySelector('.wb-colpick-none').addEventListener('click', function () {
+      checked.clear();
+      list.querySelectorAll('input[type=checkbox]').forEach(function (cb) { cb.checked = false; });
+      updateOk();
+    });
+    box.querySelector('.wb-colpick-cancel').addEventListener('click', close);
+    okBtn.addEventListener('click', submit);
+    backdrop.addEventListener('mousedown', function (event) {
+      if (event.target === backdrop) close();
+    });
+    document.addEventListener('keydown', onKey, true);
+    setTimeout(function () { var first = list.querySelector('input'); if (first) first.focus(); }, 0);
   }
 
   /* 把一批行从当前标签页移动到目标标签页（按列标题匹配单元格） */
@@ -614,6 +705,22 @@
     });
     bar.appendChild(addRow);
 
+    var importBtn = document.createElement('button');
+    importBtn.type = 'button';
+    importBtn.className = 'wb-btn wb-import-btn';
+    importBtn.innerHTML = ICON.import + '<span>导入</span>';
+    importBtn.title = '从 .xlsx 文件导入（标题行需与当前标签列完全一致）';
+    importBtn.addEventListener('click', function () { importFromXlsx(); });
+    bar.appendChild(importBtn);
+
+    var exportBtn = document.createElement('button');
+    exportBtn.type = 'button';
+    exportBtn.className = 'wb-btn wb-export-btn';
+    exportBtn.innerHTML = ICON.export + '<span>导出</span>';
+    exportBtn.title = '把当前标签页导出为 .xlsx 保存到桌面';
+    exportBtn.addEventListener('click', function () { exportToXlsx(); });
+    bar.appendChild(exportBtn);
+
     var bulkDelete = document.createElement('button');
     bulkDelete.type = 'button';
     bulkDelete.className = 'wb-btn wb-btn-danger wb-bulk-delete';
@@ -633,6 +740,17 @@
       });
     });
     bar.appendChild(bulkDelete);
+
+    var pinBtn = document.createElement('button');
+    pinBtn.type = 'button';
+    pinBtn.className = 'wb-btn wb-pin-btn';
+    pinBtn.innerHTML = ICON.pin + '<span>钉桌面</span>';
+    pinBtn.title = '把勾选的行钉到桌面，可拖动位置的只读快照';
+    pinBtn.hidden = true;
+    pinBtn.addEventListener('click', function () {
+      pinSelectedRows();
+    });
+    bar.appendChild(pinBtn);
 
     var dateBtn = document.createElement('button');
     dateBtn.type = 'button';
@@ -1042,13 +1160,166 @@
     updateBulkDelete();
   }
 
-  function updateBulkDelete() {
-    var btn = document.querySelector('.wb-bulk-delete');
-    if (!btn) return;
+  /* 把勾选的行做成只读快照，交给主进程钉到桌面 */
+  function pinSelectedRows() {
+    if (!ctx || typeof ctx.pinRows !== 'function') { toast('钉桌面需要在桌面应用中运行'); return; }
     var count = selectedRowIds.size;
-    btn.hidden = count === 0;
-    var label = btn.querySelector('span');
-    if (label) label.textContent = '删除选中' + (count ? ' (' + count + ')' : '');
+    if (!count) { toast('请先勾选要钉住的行'); return; }
+    var tab = activeTab();
+    if (!tab.columns.length) { toast('当前标签页还没有纵列'); return; }
+    var allColumns = tab.columns.map(function (col) {
+      return { id: col.id, title: col.title };
+    });
+    pickColumnsForPin(allColumns, function (chosenColumns) {
+      var columns = chosenColumns.map(function (col) {
+        return { id: col.id, title: col.title };
+      });
+      var rows = tab.rows.filter(function (row) {
+        return selectedRowIds.has(row.id);
+      }).map(function (row) {
+        var cells = {};
+        columns.forEach(function (col) { cells[col.id] = escapeText(row.cells[col.id]); });
+        return { id: row.id, cells: cells };
+      });
+      var now = Date.now();
+      var payload = {
+        id: 'wbpin-' + now + '-' + Math.random().toString(36).slice(2, 8),
+        title: (tab.name || '工作簿') + ' · 钉选',
+        columns: columns,
+        rows: rows,
+        pinned: true,
+        width: Math.max(380, Math.min(960, 200 + columns.length * 150)),
+        height: Math.max(240, Math.min(700, 130 + rows.length * 40))
+      };
+      ctx.pinRows(payload);
+      toast('已钉到桌面 ' + rows.length + ' 行 × ' + columns.length + ' 列（可拖动标题栏移动）');
+    });
+  }
+
+  /* ---------- 导入 / 导出 xlsx ---------- */
+
+  /* 标题校验不通过时的详细提示：列出缺失/多余/顺序或名称不符，用户可据此修改后重试 */
+  function showImportMismatch(tab, fileHeaders) {
+    var expected = tab.columns.map(function (col) { return col.title; });
+    var missing = expected.filter(function (title) { return fileHeaders.indexOf(title) < 0; });
+    var extra = fileHeaders.filter(function (title) { return expected.indexOf(title) < 0; });
+    var sameSet = !missing.length && !extra.length;
+    var orderMismatch = sameSet && expected.some(function (title, i) { return fileHeaders[i] !== title; });
+
+    var lines = [];
+    lines.push('文件标题行（共 ' + fileHeaders.length + ' 列）：' + (fileHeaders.join(' | ') || '（空）'));
+    lines.push('当前标签「' + (tab.name || '工作表') + '」标题行（共 ' + expected.length + ' 列）：' + (expected.join(' | ') || '（空）'));
+    if (missing.length) lines.push('缺少这些列：' + missing.join('、'));
+    if (extra.length) lines.push('多出这些列：' + extra.join('、'));
+    if (orderMismatch) lines.push('列的名称一致，但顺序不一致，请按上面的顺序排列。');
+
+    var backdrop = document.createElement('div');
+    backdrop.className = 'wb-prompt-backdrop';
+    var box = document.createElement('div');
+    box.className = 'wb-confirm wb-import-error';
+    var msgHtml = '<div class="wb-import-summary">标题行不匹配，已阻止导入。请修改 Excel 文件的第一行，使其与当前标签页的列标题完全一致后重试。</div>' +
+      '<ul class="wb-import-lines">' + lines.map(function (l) {
+        return '<li>' + escapeHtml(l) + '</li>';
+      }).join('') + '</ul>';
+    box.innerHTML =
+      '<div class="wb-confirm-icon">' + ICON.alert + '</div>' +
+      '<div class="wb-confirm-title">导入失败 · 标题行不匹配</div>' +
+      '<div class="wb-confirm-message"></div>' +
+      '<div class="wb-prompt-actions">' +
+      '<button type="button" class="wb-btn wb-btn-primary wb-confirm-cancel">知道了</button>' +
+      '</div>';
+    backdrop.appendChild(box);
+    document.body.appendChild(backdrop);
+    box.querySelector('.wb-confirm-message').innerHTML = msgHtml;
+    var finished = false;
+    function close() {
+      if (finished) return;
+      finished = true;
+      document.removeEventListener('keydown', onKey, true);
+      if (backdrop.parentNode) backdrop.parentNode.removeChild(backdrop);
+    }
+    function onKey(event) { if (event.key === 'Escape') { event.preventDefault(); close(); } }
+    document.addEventListener('keydown', onKey, true);
+    box.querySelector('.wb-confirm-cancel').addEventListener('click', close);
+    backdrop.addEventListener('mousedown', function (event) { if (event.target === backdrop) close(); });
+    box.querySelector('.wb-confirm-cancel').focus();
+  }
+
+  function escapeHtml(value) {
+    return String(value == null ? '' : value)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function importFromXlsx() {
+    if (!ctx || typeof ctx.pickXlsx !== 'function') { toast('导入需要在桌面应用中运行'); return; }
+    var tab = activeTab();
+    if (!tab) { toast('请先新建一个标签页'); return; }
+    ctx.pickXlsx().then(function (filePath) {
+      if (!filePath) return;
+      return ctx.readXlsx(filePath).then(function (result) {
+        if (!result || !result.ok) { toast((result && result.message) || '读取 Excel 失败'); return; }
+        var headers = result.headers || [];
+        var expected = tab.columns.map(function (col) { return col.title; });
+        // 标题必须逐列、按顺序完全一致，否则阻止导入
+        var match = headers.length === expected.length && expected.every(function (title, i) { return headers[i] === title; });
+        if (!match) { showImportMismatch(tab, headers); return; }
+        var rows = result.rows || [];
+        if (!rows.length) { toast('文件里没有数据行，未导入'); return; }
+        confirmAction('导入 Excel', '将从「' + (result.sheetName || '工作表') + '」导入 ' + rows.length + ' 行数据到标签「' + (tab.name || '工作表') + '」，追加到现有数据后面。确定继续吗？', function () {
+          rows.forEach(function (record) {
+            var cells = {};
+            tab.columns.forEach(function (col, i) { cells[col.id] = escapeText(record[i]); });
+            tab.rows.push({ id: newId('wb-row'), cells: cells });
+          });
+          persist();
+          rerender();
+          toast('已导入 ' + rows.length + ' 行到「' + (tab.name || '工作表') + '」');
+        }, '确定导入');
+      });
+    }).catch(function (error) {
+      toast('导入失败：' + (error && error.message ? error.message : String(error)));
+    });
+  }
+
+  function exportToXlsx() {
+    if (!ctx || typeof ctx.exportXlsx !== 'function') { toast('导出需要在桌面应用中运行'); return; }
+    var tab = activeTab();
+    if (!tab) { toast('没有可导出的标签页'); return; }
+    var headers = tab.columns.map(function (col) { return col.title; });
+    var rows = tab.rows.map(function (row) {
+      return headers.map(function (_, i) { return row.cells[tab.columns[i].id] || ''; });
+    });
+    ctx.exportXlsx({ name: tab.name || '工作簿', headers: headers, rows: rows }).then(function (result) {
+      if (!result || !result.ok) { toast((result && result.message) || '导出失败'); return; }
+      toast('已导出到桌面：' + (result.filePath.split(/[\\/]/).pop()));
+      if (ctx.showItemInFolder && result.filePath) {
+        // 不自动弹文件夹，避免打扰；仅提示路径
+      }
+    }).catch(function (error) {
+      toast('导出失败：' + (error && error.message ? error.message : String(error)));
+    });
+  }
+
+  function updateBulkDelete(root) {
+    // 渲染阶段 root 尚未挂进 DOM，用 root 作为查询范围；交互阶段 root 已挂载，退回 document
+    var scope = root || document;
+    var count = selectedRowIds.size;
+    var btn = scope.querySelector('.wb-bulk-delete');
+    if (btn) {
+      btn.hidden = count === 0;
+      var label = btn.querySelector('span');
+      if (label) label.textContent = '删除选中' + (count ? ' (' + count + ')' : '');
+    }
+    var pinBtn = scope.querySelector('.wb-pin-btn');
+    if (pinBtn) {
+      pinBtn.hidden = count === 0;
+      var pinLabel = pinBtn.querySelector('span');
+      if (pinLabel) pinLabel.textContent = '钉桌面' + (count ? ' (' + count + ')' : '');
+    }
+    // 同步导入按钮：无标签页数据时禁用
+    var importBtn = scope.querySelector('.wb-import-btn');
+    if (importBtn) importBtn.disabled = !activeTab();
   }
 
   function render(appState, context) {
@@ -1073,7 +1344,7 @@
     renderToolbar(root);
     renderTable(root);
     applyFilter();
-    updateBulkDelete();
+    updateBulkDelete(root);
 
     document.addEventListener('mousedown', onOutsideClick, true);
     return root;

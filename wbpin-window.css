@@ -1,0 +1,232 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body {
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  background: #f7f4ec;
+  color: #334155;
+}
+.wbp-window {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgba(182, 114, 75, 0.42);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 34px rgba(70, 55, 40, 0.26), 0 2px 8px rgba(70, 55, 40, 0.12);
+  background: linear-gradient(160deg, rgba(255, 253, 247, 0.96), rgba(250, 244, 232, 0.96));
+}
+.wbp-window::before {
+  content: "";
+  position: absolute;
+  left: 12%; right: 12%; top: 0; height: 1px;
+  z-index: 5;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+}
+.wbp-bar {
+  flex: 0 0 42px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 0 12px;
+  background: linear-gradient(180deg, rgba(246, 226, 205, 0.92), rgba(240, 216, 188, 0.88));
+  border-bottom: 1px solid rgba(182, 114, 75, 0.32);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.6);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+.wbp-brand {
+  display: inline-flex;
+  width: 17px; height: 17px;
+  color: #9c5b34;
+  flex: 0 0 auto;
+}
+.wbp-brand svg { width: 100%; height: 100%; }
+.wbp-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #6b3f24;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wbp-count {
+  font-size: 11.5px;
+  color: #a2704f;
+  white-space: nowrap;
+}
+.wbp-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  -webkit-app-region: no-drag;
+}
+.wbp-btn {
+  width: 27px; height: 27px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #8a5636;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  transition: transform 0.3s cubic-bezier(0.22, 1.4, 0.36, 1), background 0.18s, border-color 0.18s;
+}
+.wbp-btn:hover { background: rgba(156, 91, 52, 0.14); border-color: rgba(182, 114, 75, 0.35); transform: scale(1.08); }
+.wbp-btn:active { transform: scale(0.93); }
+.wbp-btn svg { width: 15px; height: 15px; }
+.wbp-btn.active { color: #3b6ef5; background: rgba(59, 110, 245, 0.13); border-color: rgba(59, 110, 245, 0.28); }
+.wbp-close:hover { background: rgba(217, 64, 64, 0.14); border-color: rgba(217, 64, 64, 0.32); color: #c03333; }
+
+.wbp-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px;
+}
+.wbp-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 12px;
+  table-layout: auto;
+}
+.wbp-table th, .wbp-table td {
+  padding: 7px 10px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(120, 90, 60, 0.12);
+  max-width: 320px;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.wbp-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f3ead9;
+  color: #6b3f24;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(182, 114, 75, 0.4);
+}
+.wbp-table td { color: #4a3d33; background: rgba(255, 255, 255, 0.5); position: relative; }
+.wbp-table tbody tr:nth-child(2n) td { background: rgba(246, 238, 222, 0.5); }
+.wbp-table tbody tr:hover td { background: rgba(255, 255, 255, 0.9); }
+.wbp-cell-text { white-space: pre-wrap; word-break: break-word; }
+/* 单元格复制按钮：悬停显现，和主表格一致 */
+.wbp-cell-copy {
+  position: absolute;
+  top: 4px; right: 4px;
+  width: 20px; height: 20px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0;
+  border: 1px solid rgba(182, 114, 75, 0.4);
+  border-radius: 6px;
+  background: rgba(255, 253, 248, 0.96);
+  color: #9c5b34;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+.wbp-cell-copy svg { width: 13px; height: 13px; }
+.wbp-table td:hover .wbp-cell-copy,
+.wbp-cell-copy:focus { opacity: 0.9; }
+.wbp-cell-copy:hover { opacity: 1; transform: scale(1.1); background: #b6724b; color: #fff; }
+.wbp-cell-copy:active { transform: scale(0.94); }
+
+/* 复制成功提示：右上角堆叠方框 + 描边倒计时，和主表格同款 */
+.wbp-copy-stack {
+  position: absolute;
+  top: 48px;
+  right: 12px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.wbp-copy-indicator {
+  position: relative;
+  width: 108px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #9c5b34;
+  transform-origin: top right;
+  animation: wbp-copy-in 0.28s cubic-bezier(.2,.9,.3,1.25) both;
+}
+@keyframes wbp-copy-in {
+  from { opacity: 0; transform: translateY(-10px) scale(0.9); }
+  to { opacity: 1; transform: none; }
+}
+.wbp-copy-indicator.leaving { animation: wbp-copy-out 0.3s ease forwards; }
+@keyframes wbp-copy-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateX(16px) scale(0.9); }
+}
+.wbp-copy-indicator svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wbp-copy-frame { fill: rgba(255, 252, 245, 0.97); stroke: rgba(182, 114, 75, 0.55); stroke-width: 1; }
+.wbp-copy-progress {
+  fill: none;
+  stroke: #b6724b;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+}
+.wbp-copy-indicator.running .wbp-copy-progress { animation: wbp-copy-draw 1.2s linear forwards; }
+@keyframes wbp-copy-draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+.wbp-copy-indicator-text { position: relative; z-index: 1; font-size: 12px; font-weight: 600; }
+.wbp-copy-indicator.running .wbp-copy-indicator-text { animation: wbp-copy-fade 1.2s ease forwards; }
+@keyframes wbp-copy-fade { 0%,72% { opacity: 1; } 100% { opacity: 0.35; } }
+.wbp-empty {
+  padding: 40px 16px;
+  text-align: center;
+  color: #a08d7a;
+  font-size: 13px;
+}
+.wbp-hint {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  font-size: 10.5px;
+  color: #a08d7a;
+  text-align: center;
+  border-top: 1px solid rgba(120, 90, 60, 0.12);
+  background: rgba(255, 255, 255, 0.4);
+}
+
+/* 深色主题：跟随 window-glass.css 的 body[data-theme="dark"] */
+body[data-theme="dark"] .wbp-window {
+  border-color: rgba(255, 255, 255, 0.18);
+  background: linear-gradient(160deg, rgba(30, 38, 56, 0.96), rgba(18, 24, 40, 0.96));
+}
+body[data-theme="dark"] .wbp-bar {
+  background: linear-gradient(180deg, rgba(52, 62, 88, 0.92), rgba(40, 50, 74, 0.9));
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+body[data-theme="dark"] .wbp-title { color: #f0d9c4; }
+body[data-theme="dark"] .wbp-count { color: #c79a7c; }
+body[data-theme="dark"] .wbp-brand,
+body[data-theme="dark"] .wbp-btn { color: #e6b996; }
+body[data-theme="dark"] .wbp-btn.active { color: #6ea8ff; background: rgba(110, 168, 255, 0.16); border-color: rgba(110, 168, 255, 0.3); }
+body[data-theme="dark"] .wbp-table th { background: #2a3550; color: #f0d9c4; border-bottom-color: rgba(255, 255, 255, 0.2); }
+body[data-theme="dark"] .wbp-table td { color: #dfe6f2; background: rgba(255, 255, 255, 0.05); border-bottom-color: rgba(255, 255, 255, 0.1); }
+body[data-theme="dark"] .wbp-table tbody tr:nth-child(2n) td { background: rgba(255, 255, 255, 0.08); }
+body[data-theme="dark"] .wbp-table tbody tr:hover td { background: rgba(255, 255, 255, 0.14); }
+body[data-theme="dark"] .wbp-hint { color: #94a3bd; border-top-color: rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.03); }
+body[data-theme="dark"] .wbp-empty { color: #94a3bd; }
+body[data-theme="dark"] .wbp-cell-copy {
+  background: rgba(30, 38, 56, 0.94);
+  color: #e6b996;
+  border-color: rgba(230, 185, 150, 0.4);
+}
+body[data-theme="dark"] .wbp-cell-copy:hover { background: #e6b996; color: #1e2638; }
+body[data-theme="dark"] .wbp-copy-indicator { color: #e6b996; }
+body[data-theme="dark"] .wbp-copy-frame { fill: rgba(30, 38, 56, 0.97); stroke: rgba(230, 185, 150, 0.55); }
+body[data-theme="dark"] .wbp-copy-progress { stroke: #e6b996; }

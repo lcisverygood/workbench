@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>工作簿钉选</title>
+  <link rel="stylesheet" href="wbpin-window.css">
+  <link rel="stylesheet" href="window-glass.css">
+</head>
+<body>
+  <div class="wbp-window">
+    <div id="wbpBar" class="wbp-bar">
+      <span class="wbp-brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg>
+      </span>
+      <span id="wbpTitle" class="wbp-title">工作簿钉选</span>
+      <span id="wbpCount" class="wbp-count"></span>
+      <div class="wbp-actions">
+        <button id="wbpPinBtn" class="wbp-btn" title="置顶 / 取消置顶">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 14v7"/></svg>
+        </button>
+        <button id="wbpCloseBtn" class="wbp-btn wbp-close" title="关闭窗口">×</button>
+      </div>
+    </div>
+    <div id="wbpBody" class="wbp-body">
+      <table id="wbpTable" class="wbp-table"></table>
+      <div id="wbpEmpty" class="wbp-empty" hidden>没有可显示的数据</div>
+    </div>
+    <div id="wbpCopyStack" class="wbp-copy-stack"></div>
+    <div class="wbp-hint">拖动标题栏移动窗口 · 点图钉切换置顶 · 悬停单元格可复制</div>
+  </div>
+  <script src="window-theme.js"></script>
+  <script src="wbpin-window.js"></script>
+</body>
+</html>

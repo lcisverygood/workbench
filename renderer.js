@@ -668,7 +668,32 @@
       els.workspace.appendChild(WorkbookDock.render(state, {
         save: save,
         render: render,
-        toast: toast
+        toast: toast,
+        pinRows: function (payload) {
+          if (!api || typeof api.openWorkbookPinWindow !== 'function') {
+            toast('钉桌面需要在桌面应用中运行');
+            return false;
+          }
+          api.openWorkbookPinWindow(payload).then(function (ok) {
+            if (ok === false) toast('打开钉选窗口失败');
+          }).catch(function () { toast('打开钉选窗口失败'); });
+          return true;
+        },
+        pickXlsx: function () {
+          if (!api || typeof api.pickWorkbookXlsx !== 'function') return Promise.resolve(null);
+          return api.pickWorkbookXlsx();
+        },
+        readXlsx: function (filePath) {
+          if (!api || typeof api.readWorkbookXlsx !== 'function') return Promise.resolve({ ok: false, message: '导入需要在桌面应用中运行' });
+          return api.readWorkbookXlsx(filePath);
+        },
+        exportXlsx: function (payload) {
+          if (!api || typeof api.exportWorkbookXlsx !== 'function') return Promise.resolve({ ok: false, message: '导出需要在桌面应用中运行' });
+          return api.exportWorkbookXlsx(payload);
+        },
+        showItemInFolder: function (target) {
+          if (api && typeof api.showItemInFolder === 'function') api.showItemInFolder(target);
+        }
       }));
     } else if (activeDock === 'files') els.workspace.appendChild(renderNode(state.root, 'files'));
     else if (activeDock === 'notes') els.workspace.appendChild(renderNoteView());
@@ -4090,7 +4115,7 @@
   });
   els.dockHelp.addEventListener('click', function () {
     if (activeDock === 'workbook') {
-      toast('顶部标签可双击改名、拖动排序、点 × 删除；标签内可添加纵列/行，双击单元格编辑，悬停单元格点复制按钮，第 2 列有「改为今天」按钮。');
+      toast('顶部标签可双击改名、拖动排序、点 × 删除；标签内可添加纵列/行，双击单元格编辑，悬停单元格点复制按钮；勾选行后可「钉桌面」或「删除选中」。');
     } else if (activeDock === 'notes') {
       toast('添加备注 → 选择纯文本或 WPS 文件；文本备注双击可钉到桌面，可拖动标题栏和调整右下角大小。');
     } else if (activeDock === 'scripts') {

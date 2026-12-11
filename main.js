@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, screen, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, screen, Menu, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 
@@ -40,9 +40,12 @@ const NOTE_PRELOAD = path.join(__dirname, 'note-preload.js');
 const NOTE_HTML = path.join(__dirname, 'note-window.html');
 const MIND_PRELOAD = path.join(__dirname, 'mind-preload.js');
 const MIND_HTML = path.join(__dirname, 'mind-window.html');
+const WBPIN_PRELOAD = path.join(__dirname, 'wbpin-preload.js');
+const WBPIN_HTML = path.join(__dirname, 'wbpin-window.html');
 
 let mainWindow = null;
 const noteWindows = new Map();
+const wbPinWindows = new Map();
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -208,6 +211,134 @@ ipcMain.on('note:resize', function (event, id, widthValue, heightValue) {
 ipcMain.on('note:close', function (_event, id) {
   const win = findNoteWindow(id);
   if (win) win.close();
+});
+
+/* ---------- 工作簿「钉桌面」：只读快照小窗（可拖动、可置顶、可关闭） ---------- */
+function findWbPinWindow(id) {
+  const win = wbPinWindows.get(id);
+  return win && !win.isDestroyed() ? win : null;
+}
+
+function wbPinBoundsFrom(pin) {
+  const work = screen.getPrimaryDisplay().workArea;
+  const width = Math.max(360, Math.min(1100, Number(pin && pin.width) || 620));
+  const height = Math.max(240, Math.min(820, Number(pin && pin.height) || 420));
+  let x = Number(pin && pin.x);
+  let y = Number(pin && pin.y);
+  if (!Number.isFinite(x)) x = Math.max(work.x + 40, work.x + work.width - width - 100);
+  if (!Number.isFinite(y)) y = Math.max(work.y + 40, work.y + 120 + wbPinWindows.size * 30);
+  x = Math.max(work.x, Math.min(x, work.x + work.width - width));
+  y = Math.max(work.y, Math.min(y, work.y + work.height - height));
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height) };
+}
+
+ipcMain.handle('wbpin:openWindow', async function (_event, pin) {
+  if (!pin || !pin.id) return false;
+  let win = findWbPinWindow(pin.id);
+  if (win) {
+    win.webContents.send('wbpin:data', pin);
+    win.show();
+    win.focus();
+    return true;
+  }
+
+  const bounds = wbPinBoundsFrom(pin);
+  win = new BrowserWindow({
+    ...bounds,
+    frame: false,
+    resizable: true,
+    movable: true,
+    skipTaskbar: true,
+    alwaysOnTop: pin.pinned !== false,
+    minWidth: 320,
+    minHeight: 200,
+    backgroundColor: '#f7f4ec',
+    title: '工作簿钉选',
+    webPreferences: {
+      preload: WBPIN_PRELOAD,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false
+    }
+  });
+
+  wbPinWindows.set(pin.id, win);
+  win.loadFile(WBPIN_HTML);
+  win.webContents.once('did-finish-load', function () {
+    if (!win.isDestroyed()) win.webContents.send('wbpin:data', pin);
+  });
+  win.on('closed', function () { wbPinWindows.delete(pin.id); });
+  return true;
+});
+
+ipcMain.on('wbpin:toggle-pin', function (event, id) {
+  const win = findWbPinWindow(id);
+  if (!win) return;
+  const pinned = !win.isAlwaysOnTop();
+  win.setAlwaysOnTop(pinned);
+  event.sender.send('wbpin:pin-state', { pinned: pinned });
+});
+
+ipcMain.on('wbpin:close', function (_event, id) {
+  const win = findWbPinWindow(id);
+  if (win) win.close();
+});
+
+ipcMain.on('wbpin:copy', function (_event, text) {
+  try { clipboard.writeText(String(text == null ? '' : text)); } catch (error) { /* noop */ }
+});
+
+/* 工作簿：导入/导出 xlsx */
+ipcMain.handle('workbook:pickXlsx', async function () {
+  const result = await dialog.showOpenDialog({
+    title: '选择要导入的 Excel 文件',
+    filters: [{ name: 'Excel 工作簿', extensions: ['xlsx'] }],
+    properties: ['openFile']
+  });
+  return result.canceled || !result.filePaths.length ? null : result.filePaths[0];
+});
+
+ipcMain.handle('workbook:readXlsx', async function (_event, filePath) {
+  try {
+    const XLSX = require('xlsx');
+    const wb = XLSX.readFile(filePath, { cellDates: false });
+    const sheetName = wb.SheetNames[0];
+    const ws = wb.Sheets[sheetName];
+    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+    if (!aoa.length) return { ok: true, headers: [], rows: [], sheetName: sheetName };
+    const headers = aoa[0].map(function (h) { return String(h == null ? '' : h).trim(); });
+    const rows = aoa.slice(1)
+      .filter(function (r) { return Array.isArray(r) && r.some(function (v) { return String(v == null ? '' : v).trim() !== ''; }); })
+      .map(function (r) {
+        return headers.map(function (_, i) { return String(r[i] == null ? '' : r[i]).trim(); });
+      });
+    return { ok: true, headers: headers, rows: rows, sheetName: sheetName };
+  } catch (error) {
+    return { ok: false, message: '读取 Excel 失败：' + (error && error.message ? error.message : String(error)) };
+  }
+});
+
+ipcMain.handle('workbook:exportXlsx', async function (_event, payload) {
+  try {
+    const XLSX = require('xlsx');
+    const headers = Array.isArray(payload && payload.headers) ? payload.headers : [];
+    const rows = Array.isArray(payload && payload.rows) ? payload.rows : [];
+    const aoa = [headers].concat(rows.map(function (r) {
+      return headers.map(function (_, i) { return Array.isArray(r) ? (r[i] == null ? '' : r[i]) : ''; });
+    }));
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+    const desktop = app.getPath('desktop');
+    let base = String((payload && payload.name) || '工作簿').replace(/[\\/:*?"<>|]/g, '_').trim() || '工作簿';
+    let out = path.join(desktop, base + '.xlsx');
+    let n = 2;
+    while (fs.existsSync(out)) { out = path.join(desktop, base + ' (' + n++ + ').xlsx'); }
+    XLSX.writeFile(wb, out);
+    return { ok: true, filePath: out };
+  } catch (error) {
+    return { ok: false, message: '导出 Excel 失败：' + (error && error.message ? error.message : String(error)) };
+  }
 });
 
 ipcMain.handle('dialog:openFiles', async () => {
