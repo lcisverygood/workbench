@@ -1,6 +1,6 @@
 {
   "name": "workbench",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "本地工作台 - 文件、待办、备注、脚本四个分区",
   "main": "main.js",
   "scripts": {
