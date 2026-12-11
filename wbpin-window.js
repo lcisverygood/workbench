@@ -293,8 +293,13 @@
     const p = api.generate();
     if (p && typeof p.then === 'function') {
       p.then(function (result) {
-        if (result && result.ok) openModal(result);
-        else if (result && result.message) showNotice(result.message);
+        if (result && result.ok) {
+          // 弹窗用的是生成时的结果快照，先展示，再把会话整体清空：
+          // 主进程广播后，本窗与 StockX/GOAT 目标窗的选中高亮会一起清掉，
+          // 省得用户生成后还要逐个手动取消。
+          openModal(result);
+          if (typeof api.clearSession === 'function') api.clearSession();
+        } else if (result && result.message) showNotice(result.message);
       }).catch(function () { showNotice('生成失败，请重试'); });
     }
   });
