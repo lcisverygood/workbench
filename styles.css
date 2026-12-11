@@ -65,7 +65,27 @@ button { cursor: pointer; }
   font-size: 18px;
   letter-spacing: 0.5px;
   box-shadow: 0 6px 16px rgba(59, 110, 245, 0.4);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
+.dock-brand:hover { transform: translateY(-2px); box-shadow: 0 9px 22px rgba(59, 110, 245, 0.55); }
+.dock-brand.has-custom-icon { background-size: cover; background-position: center; background-repeat: no-repeat; }
+.dock-brand.has-custom-icon .brand-letter { display: none; }
+.dock-brand .brand-edit {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(15, 23, 42, 0.55);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+.dock-brand:hover .brand-edit { opacity: 1; }
+.dock-brand .brand-edit svg { width: 18px; height: 18px; }
 
 .dock-list { display: flex; flex-direction: column; gap: 10px; align-items: center; }
 
@@ -443,6 +463,35 @@ button { cursor: pointer; }
 .btn-cancel { border: 1px solid var(--line-strong); background: #fff; color: #5b687b; }
 .btn-confirm { border: 1px solid var(--accent); background: var(--accent); color: #fff; }
 .btn-confirm:hover { background: #2f61e4; }
+
+/* ---------- 自定义图标设置 ---------- */
+.icon-modal-card { width: 460px; }
+.icon-current {
+  display: flex; align-items: center; gap: 16px;
+  padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--accent-soft, #f5f8ff);
+}
+.icon-preview {
+  width: 72px; height: 72px; flex: 0 0 72px; border-radius: 18px;
+  background: linear-gradient(145deg, #4f7cff, #2c55d8); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px; font-weight: 700; overflow: hidden;
+  box-shadow: 0 6px 16px rgba(59, 110, 245, 0.28);
+  background-size: cover; background-position: center;
+}
+.icon-preview.custom { color: transparent; }
+.icon-current-meta { min-width: 0; }
+.icon-current-title { font-size: 14px; font-weight: 650; margin-bottom: 6px; }
+.icon-current-sub { font-size: 12px; color: var(--muted); line-height: 1.6; word-break: break-all; }
+.icon-note { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 14px 0 0; }
+.icon-note b { color: var(--text, #2b3547); font-weight: 600; }
+.icon-drop {
+  margin-top: 12px; border: 1.5px dashed var(--line-strong); border-radius: 12px;
+  padding: 18px; text-align: center; font-size: 12.5px; color: var(--muted); cursor: pointer;
+  transition: border-color .18s ease, background .18s ease;
+}
+.icon-drop:hover, .icon-drop.dragover { border-color: var(--accent); background: var(--accent-soft, #f5f8ff); }
+.btn-danger { border: 1px solid #f0c2c2; background: #fff; color: #d9534f; }
+.btn-danger:hover { background: #fff3f3; }
 
 /* ---------- Todo ---------- */
 .leaf.weekly-leaf { background: #fbfcff; }

@@ -54,7 +54,9 @@
   const els = {
     dockList: document.getElementById('dockList'),
     dockTabs: document.getElementById('dockTabs'),
+    dockBrand: document.getElementById('dockBrand'),
     dockHelp: document.getElementById('dockHelp'),
+    iconModal: document.getElementById('iconModal'),
     viewTitle: document.getElementById('viewTitle'),
     viewSubtitle: document.getElementById('viewSubtitle'),
     addRegionBtn: document.getElementById('addRegionBtn'),
@@ -76,6 +78,7 @@
   };
 
   let state = null;
+  let iconState = { active: false, dataUrl: null, sourceName: null };
   let activeDock = 'files';
   let openedDockIds = []; // 顶部标签栏：本次会话中用过的 Dock（不写入 state，重启后重建）
   let activeLeafId = null;
@@ -195,7 +198,7 @@
   }
 
   /* 美化确认弹窗：复用工作簿的 wb-confirm 样式，替代丑陋的原生 confirm */
-  function showConfirm(title, message, onYes) {
+  function showConfirm(title, message, onYes, okLabel) {
     var backdrop = document.createElement('div');
     backdrop.className = 'wb-prompt-backdrop';
     var box = document.createElement('div');
@@ -206,12 +209,13 @@
       '<div class="wb-confirm-message"></div>' +
       '<div class="wb-prompt-actions">' +
       '<button type="button" class="wb-btn wb-btn-ghost wb-confirm-cancel">取消</button>' +
-      '<button type="button" class="wb-btn wb-btn-danger wb-confirm-ok">确定删除</button>' +
+      '<button type="button" class="wb-btn wb-btn-danger wb-confirm-ok"></button>' +
       '</div>';
     backdrop.appendChild(box);
     document.body.appendChild(backdrop);
     box.querySelector('.wb-confirm-title').textContent = title;
     box.querySelector('.wb-confirm-message').textContent = message;
+    box.querySelector('.wb-confirm-ok').textContent = okLabel || '确定删除';
     var finished = false;
     function close() {
       if (finished) return;
@@ -2290,6 +2294,112 @@
     modal.querySelector('#todoContent').focus();
   }
 
+  /* ---------------- 自定义软件图标 ---------------- */
+
+  function applyBrandIcon() {
+    if (!els.dockBrand) return;
+    if (iconState.active && iconState.dataUrl) {
+      els.dockBrand.classList.add('has-custom-icon');
+      els.dockBrand.setAttribute('data-custom', '1');
+      els.dockBrand.style.backgroundImage = 'url("' + iconState.dataUrl + '")';
+      els.dockBrand.title = '软件图标：' + (iconState.sourceName || '自定义') + '（点击更换）';
+    } else {
+      els.dockBrand.classList.remove('has-custom-icon');
+      els.dockBrand.removeAttribute('data-custom');
+      els.dockBrand.style.backgroundImage = '';
+      els.dockBrand.title = '点击更换软件图标';
+    }
+  }
+
+  function renderIconModal() {
+    const modal = els.iconModal;
+    const custom = iconState.active && iconState.dataUrl;
+    const previewStyle = custom ? 'background-image:url("' + iconState.dataUrl + '")' : '';
+    const sourceLine = custom
+      ? '当前使用自定义图片：<b>' + escapeHtml(iconState.sourceName || '自定义图片') + '</b>'
+      : '当前使用默认图标（暖铜色 W 徽标）';
+    modal.innerHTML =
+      '<div class="modal-card icon-modal-card">' +
+        '<div class="modal-head"><span>自定义软件图标</span><button class="icon-btn" data-close="1" title="关闭">×</button></div>' +
+        '<div class="icon-current">' +
+          '<div class="icon-preview' + (custom ? ' custom' : '') + '" style="' + previewStyle + '">' + (custom ? '' : 'W') + '</div>' +
+          '<div class="icon-current-meta">' +
+            '<div class="icon-current-title">图标预览</div>' +
+            '<div class="icon-current-sub">' + sourceLine + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<p class="icon-note">上传图片后会同时更新：<b>软件内图标</b>、<b>窗口与任务栏图标</b>、<b>桌面与开始菜单快捷方式图标</b>。' +
+          '图片会自动裁剪成正方形，数据保存在本地，覆盖安装新版本也不会丢失。安装包与 exe 本体图标不受影响。</p>' +
+        '<div class="icon-drop" data-drop="1">也可以把图片拖到这里上传</div>' +
+        '<div class="modal-foot">' +
+          (custom ? '<button class="btn-cancel btn-danger" data-reset="1" type="button">恢复默认</button>' : '') +
+          '<button class="btn-cancel" data-close="1" type="button">取消</button>' +
+          '<button class="btn-confirm" data-pick="1" type="button">选择图片</button>' +
+        '</div>' +
+      '</div>';
+
+    modal.querySelectorAll('[data-close]').forEach(function (button) {
+      button.addEventListener('click', function () { closeModal(modal); });
+    });
+    modal.onclick = function (event) { if (event.target === modal) closeModal(modal); };
+
+    const resetBtn = modal.querySelector('[data-reset]');
+    if (resetBtn) resetBtn.addEventListener('click', resetCustomIcon);
+    modal.querySelector('[data-pick]').addEventListener('click', pickCustomIcon);
+
+    const drop = modal.querySelector('[data-drop]');
+    drop.addEventListener('click', pickCustomIcon);
+    ['dragenter', 'dragover'].forEach(function (type) {
+      drop.addEventListener(type, function (event) { event.preventDefault(); drop.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(function (type) {
+      drop.addEventListener(type, function (event) { event.preventDefault(); drop.classList.remove('dragover'); });
+    });
+    drop.addEventListener('drop', function (event) {
+      const files = event.dataTransfer && event.dataTransfer.files;
+      if (api && files && files.length && typeof api.getPathForFile === 'function') {
+        const filePath = api.getPathForFile(files[0]);
+        if (filePath) applyCustomIconFile(filePath);
+      } else {
+        toast('请点击此处选择图片上传');
+      }
+    });
+  }
+
+  function openIconModal() {
+    renderIconModal();
+    els.iconModal.hidden = false;
+  }
+
+  async function pickCustomIcon() {
+    if (!api || typeof api.pickIcon !== 'function') { toast('请在桌面应用中更换图标'); return; }
+    const filePath = await api.pickIcon();
+    if (filePath) applyCustomIconFile(filePath);
+  }
+
+  async function applyCustomIconFile(filePath) {
+    toast('正在应用图标…');
+    const result = await api.applyIcon(filePath);
+    if (!result || !result.ok) {
+      toast('应用失败：' + ((result && result.message) || '未知错误'));
+      return;
+    }
+    iconState = result.state || { active: true, dataUrl: null, sourceName: filePath };
+    applyBrandIcon();
+    renderIconModal();
+    const updated = result.shortcuts && result.shortcuts.updated;
+    toast('图标已更新' + (updated ? '，已同步 ' + updated + ' 个快捷方式' : '（当前未找到快捷方式，窗口图标已生效）'));
+  }
+
+  async function resetCustomIcon() {
+    const result = await api.resetIcon();
+    if (!result || !result.ok) { toast('恢复失败：' + ((result && result.message) || '未知错误')); return; }
+    iconState = result.state || { active: false, dataUrl: null, sourceName: null };
+    applyBrandIcon();
+    renderIconModal();
+    toast('已恢复默认图标');
+  }
+
   function openAllModal() {
     const leaves = [];
     forEachLeaf(state.todo.customRoot, function (leaf) { if (!leaf.hidden) leaves.push(leaf); });
@@ -3719,14 +3829,15 @@
     });
     header.querySelector('[data-action="delete"]').addEventListener('click', function (event) {
       event.stopPropagation();
-      if (!window.confirm('确定删除分区「' + leaf.name + '」吗？\n分区里的脚本配置和处理结果记录都会从页面移除，不会删除电脑上的原文件。')) return;
-      const result = removeLeaf(state.scripts.customRoot, leaf.id);
-      if (!result) state.scripts.customRoot = makeLeaf('常用脚本');
-      else state.scripts.customRoot = result;
-      exitScriptBulkMode();
-      activeLeafId = firstLeafId(state.scripts.customRoot);
-      saveAndRender();
-      toast('分区已删除，电脑中的原文件未删除');
+      showConfirm('删除分区', '确定删除分区「' + leaf.name + '」吗？分区里的脚本配置和处理结果记录都会从页面移除，不会删除电脑上的原文件。', function () {
+        const result = removeLeaf(state.scripts.customRoot, leaf.id);
+        if (!result) state.scripts.customRoot = makeLeaf('常用脚本');
+        else state.scripts.customRoot = result;
+        exitScriptBulkMode();
+        activeLeafId = firstLeafId(state.scripts.customRoot);
+        saveAndRender();
+        toast('分区已删除，电脑中的原文件未删除');
+      });
     });
 
     element.appendChild(header);
@@ -3769,11 +3880,12 @@
     });
     bar.querySelector('[data-bulk="remove"]').addEventListener('click', function () {
       if (!scriptBulkSelected.size) { toast('请先选择脚本'); return; }
-      if (!window.confirm('确定从页面移除选中的 ' + scriptBulkSelected.size + ' 个脚本吗？\n电脑上的 exe 原文件不会删除。')) return;
-      leaf.scripts = leaf.scripts.filter(function (script) { return !scriptBulkSelected.has(script.id); });
-      exitScriptBulkMode();
-      saveAndRender();
-      toast('已从页面移除，电脑中的原文件未删除');
+      showConfirm('移除脚本', '确定从页面移除选中的 ' + scriptBulkSelected.size + ' 个脚本吗？电脑上的 exe 原文件不会删除。', function () {
+        leaf.scripts = leaf.scripts.filter(function (script) { return !scriptBulkSelected.has(script.id); });
+        exitScriptBulkMode();
+        saveAndRender();
+        toast('已从页面移除，电脑中的原文件未删除');
+      }, '确定移除');
     });
     bar.querySelector('[data-bulk="exit"]').addEventListener('click', function () {
       exitScriptBulkMode();
@@ -3903,11 +4015,12 @@
     });
     item.querySelector('[data-action="remove"]').addEventListener('click', function (event) {
       event.stopPropagation();
-      if (!window.confirm('从页面移除脚本「' + script.name + '」吗？\n电脑上的 exe 原文件不会删除。')) return;
-      const index = leaf.scripts.findIndex(function (entry) { return entry.id === script.id; });
-      if (index >= 0) leaf.scripts.splice(index, 1);
-      saveAndRender();
-      toast('已从页面移除，电脑中的原文件未删除');
+      showConfirm('移除脚本', '从页面移除脚本「' + script.name + '」吗？电脑上的 exe 原文件不会删除。', function () {
+        const index = leaf.scripts.findIndex(function (entry) { return entry.id === script.id; });
+        if (index >= 0) leaf.scripts.splice(index, 1);
+        saveAndRender();
+        toast('已从页面移除，电脑中的原文件未删除');
+      }, '确定移除');
     });
 
     item.querySelectorAll('[data-open-output]').forEach(function (button) {
@@ -4084,6 +4197,13 @@
         ? state.activeTodoLeafId : firstLeafId(state.todo.customRoot);
     }
     if (api) save();
+    if (api && typeof api.getIconState === 'function') {
+      try {
+        const saved = await api.getIconState();
+        if (saved) iconState = saved;
+      } catch (error) { /* noop */ }
+    }
+    applyBrandIcon();
     els.fallback.hidden = hasApi;
     render();
   }
@@ -4117,6 +4237,7 @@
     }
     openNoteSearchModal();
   });
+  if (els.dockBrand) els.dockBrand.addEventListener('click', openIconModal);
   els.dockHelp.addEventListener('click', function () {
     if (activeDock === 'workbook') {
       toast('顶部标签可双击改名、拖动排序、点 × 删除；标签内可添加纵列/行，双击单元格编辑，悬停单元格点复制按钮；勾选行后可「钉桌面」或「删除选中」。');

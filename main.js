@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, screen, Menu, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const iconManager = require('./icon-manager');
 
 function getUserDataDir() {
   return app.getPath('userData');
@@ -64,6 +65,7 @@ function createWindow() {
   });
 
   mainWindow = win;
+  iconManager.setWindowIcon(win);
   win.loadFile(path.join(__dirname, 'index.html'));
   win.on('closed', function () { mainWindow = null; });
 }
@@ -133,6 +135,7 @@ ipcMain.handle('note:openWindow', async function (_event, note) {
   });
 
   noteWindows.set(note.id, win);
+  iconManager.setWindowIcon(win);
   win.loadFile(NOTE_HTML);
   win.webContents.once('did-finish-load', function () {
     if (!win.isDestroyed()) win.webContents.send('note:data', note);
@@ -168,6 +171,7 @@ ipcMain.handle('mind:openWindow', async function (_event, note) {
     }
   });
   noteWindows.set(note.id, win);
+  iconManager.setWindowIcon(win);
   win.loadFile(MIND_HTML);
   win.webContents.once('did-finish-load', function () {
     if (!win.isDestroyed()) win.webContents.send('mind:data', note);
@@ -294,6 +298,7 @@ ipcMain.handle('wbpin:openWindow', async function (_event, pin) {
   });
 
   wbPinWindows.set(pin.id, win);
+  iconManager.setWindowIcon(win);
   win.loadFile(WBPIN_HTML);
   win.webContents.once('did-finish-load', function () {
     if (!win.isDestroyed()) {
@@ -796,6 +801,36 @@ function makePptx() {
   ]);
 }
 
+/* ---------- 自定义软件图标 ---------- */
+ipcMain.handle('icon:getState', async function () {
+  return iconManager.getState();
+});
+
+ipcMain.handle('icon:pick', async function () {
+  const result = await dialog.showOpenDialog({
+    title: '选择一张图片作为软件图标',
+    filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'] }],
+    properties: ['openFile']
+  });
+  return result.canceled || !result.filePaths.length ? null : result.filePaths[0];
+});
+
+ipcMain.handle('icon:apply', async function (_event, filePath) {
+  try {
+    return iconManager.applyImage(filePath);
+  } catch (error) {
+    return { ok: false, message: '应用图标失败：' + (error && error.message ? error.message : String(error)) };
+  }
+});
+
+ipcMain.handle('icon:reset', async function () {
+  try {
+    return iconManager.reset();
+  } catch (error) {
+    return { ok: false, message: '恢复默认图标失败：' + (error && error.message ? error.message : String(error)) };
+  }
+});
+
 ipcMain.handle('state:load', async () => {
   try {
     const stateFile = getStateFile();
@@ -821,7 +856,10 @@ ipcMain.handle('state:save', async (_event, state) => {
 
 app.whenReady().then(function () {
   Menu.setApplicationMenu(null);
+  // 固定 AppUserModelID，让自定义窗口图标能正确反映到任务栏
+  try { app.setAppUserModelId('com.workbench.local'); } catch (error) { /* noop */ }
   migrateLegacyData();
+  iconManager.init();
   createWindow();
 });
 
