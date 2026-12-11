@@ -53,6 +53,7 @@
 
   const els = {
     dockList: document.getElementById('dockList'),
+    dockTabs: document.getElementById('dockTabs'),
     dockHelp: document.getElementById('dockHelp'),
     viewTitle: document.getElementById('viewTitle'),
     viewSubtitle: document.getElementById('viewSubtitle'),
@@ -76,6 +77,7 @@
 
   let state = null;
   let activeDock = 'files';
+  let openedDockIds = []; // 顶部标签栏：本次会话中用过的 Dock（不写入 state，重启后重建）
   let activeLeafId = null;
   let splitTargetId = null;
   let toastTimer = null;
@@ -537,6 +539,42 @@
 
   /* ---------------- rendering ---------------- */
 
+  // 切换 Dock：左侧 Dock 栏与顶部标签栏共用同一套逻辑
+  function switchDock(id) {
+    if (activeDock === id) return;
+    if (activeDock === 'files') state.activeLeafId = activeLeafId;
+    else if (activeDock === 'notes') state.activeNoteLeafId = activeLeafId;
+    else if (activeDock === 'scripts') state.activeScriptLeafId = activeLeafId;
+    else if (activeDock === 'todo') state.activeTodoLeafId = activeLeafId;
+    exitBulkMode();
+    exitFileBulkMode();
+    exitScriptBulkMode();
+    exitNoteBulkMode();
+    activeDock = id;
+    if (activeDock === 'workbook') {
+      // 工作簿无分区概念，保留上次离开时的分区状态即可
+    } else if (activeDock === 'files') {
+      activeLeafId = findLeaf(state.root, state.activeLeafId) ? state.activeLeafId : firstLeafId(state.root);
+    } else if (activeDock === 'notes') {
+      activeLeafId = findLeaf(state.notes.customRoot, state.activeNoteLeafId)
+        ? state.activeNoteLeafId : firstLeafId(state.notes.customRoot);
+    } else if (activeDock === 'scripts') {
+      activeLeafId = findLeaf(state.scripts.customRoot, state.activeScriptLeafId)
+        ? state.activeScriptLeafId : firstLeafId(state.scripts.customRoot);
+    } else {
+      activeLeafId = findLeaf(state.todo.customRoot, state.activeTodoLeafId)
+        ? state.activeTodoLeafId : firstLeafId(state.todo.customRoot);
+    }
+    rememberDock(id);
+    save();
+    render();
+  }
+
+  // 把 Dock 记入顶部标签栏（去重，保持打开顺序）
+  function rememberDock(id) {
+    if (openedDockIds.indexOf(id) < 0) openedDockIds.push(id);
+  }
+
   function updateDock() {
     els.dockList.innerHTML = '';
     DOCK_ITEMS.forEach(function (item) {
@@ -544,36 +582,56 @@
       button.className = 'dock-item' + (item.id === activeDock ? ' active' : '');
       button.title = item.label;
       button.innerHTML = '<span class="dock-icon">' + item.icon + '</span><span class="dock-label">' + escapeHtml(item.label) + '</span>';
-      button.addEventListener('click', function () {
-        if (activeDock === item.id) return;
-        if (activeDock === 'files') state.activeLeafId = activeLeafId;
-        else if (activeDock === 'notes') state.activeNoteLeafId = activeLeafId;
-        else if (activeDock === 'scripts') state.activeScriptLeafId = activeLeafId;
-        else if (activeDock === 'todo') state.activeTodoLeafId = activeLeafId;
-        exitBulkMode();
-        exitFileBulkMode();
-        exitScriptBulkMode();
-        exitNoteBulkMode();
-        activeDock = item.id;
-        if (activeDock === 'workbook') {
-          // 工作簿无分区概念，保留上次离开时的分区状态即可
-        } else if (activeDock === 'files') {
-          activeLeafId = findLeaf(state.root, state.activeLeafId) ? state.activeLeafId : firstLeafId(state.root);
-        } else if (activeDock === 'notes') {
-          activeLeafId = findLeaf(state.notes.customRoot, state.activeNoteLeafId)
-            ? state.activeNoteLeafId : firstLeafId(state.notes.customRoot);
-        } else if (activeDock === 'scripts') {
-          activeLeafId = findLeaf(state.scripts.customRoot, state.activeScriptLeafId)
-            ? state.activeScriptLeafId : firstLeafId(state.scripts.customRoot);
-        } else {
-          activeLeafId = findLeaf(state.todo.customRoot, state.activeTodoLeafId)
-            ? state.activeTodoLeafId : firstLeafId(state.todo.customRoot);
-        }
-        save();
-        render();
-      });
+      button.addEventListener('click', function () { switchDock(item.id); });
       els.dockList.appendChild(button);
     });
+    updateDockTabs();
+  }
+
+  // 顶部标签栏：只显示本次会话用过的 Dock，当前项高亮，可关闭
+  function updateDockTabs() {
+    if (!els.dockTabs) return;
+    els.dockTabs.innerHTML = '';
+    const itemsById = {};
+    DOCK_ITEMS.forEach(function (item) { itemsById[item.id] = item; });
+
+    openedDockIds.forEach(function (id) {
+      const item = itemsById[id];
+      if (!item) return;
+      const tab = document.createElement('div');
+      tab.className = 'dock-tab' + (id === activeDock ? ' active' : '');
+      tab.dataset.dockId = id;
+      tab.title = item.label;
+      tab.innerHTML =
+        '<span class="dock-tab-icon">' + item.icon + '</span>' +
+        '<span class="dock-tab-label">' + escapeHtml(item.label) + '</span>' +
+        '<button class="dock-tab-close" title="关闭标签" aria-label="关闭标签">×</button>';
+      tab.addEventListener('click', function (event) {
+        if (event.target.closest('.dock-tab-close')) return;
+        switchDock(id);
+      });
+      const closeBtn = tab.querySelector('.dock-tab-close');
+      closeBtn.addEventListener('click', function (event) {
+        event.stopPropagation();
+        closeDockTab(id);
+      });
+      els.dockTabs.appendChild(tab);
+    });
+  }
+
+  // 关闭标签：若关的是当前项则切到相邻标签；至少保留一个标签
+  function closeDockTab(id) {
+    const index = openedDockIds.indexOf(id);
+    if (index < 0) return;
+    if (openedDockIds.length <= 1) { toast('至少保留一个标签'); return; }
+    const wasActive = id === activeDock;
+    openedDockIds.splice(index, 1);
+    if (wasActive) {
+      const nextId = openedDockIds[Math.min(index, openedDockIds.length - 1)];
+      switchDock(nextId);
+    } else {
+      updateDockTabs();
+    }
   }
 
   function updateTopbar() {
@@ -3981,6 +4039,7 @@
     }
     namingRoot = state.root;
     activeDock = ['workbook', 'files', 'todo', 'notes', 'scripts'].indexOf(state.activeDock) >= 0 ? state.activeDock : 'files';
+    openedDockIds = [activeDock]; // 不持久化：每次启动只重建当前模块这一个标签
     if (activeDock === 'workbook') {
       // 工作簿无分区概念，activeLeafId 保持默认即可
     } else if (activeDock === 'files') {

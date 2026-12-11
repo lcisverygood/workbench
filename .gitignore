@@ -14,3 +14,4 @@ __pkg_test__/
 # 预览截图
 __preview/
 *.png
+!build/icon.png

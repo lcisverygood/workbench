@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d99a6c"/>
+      <stop offset="0.5" stop-color="#c07c4f"/>
+      <stop offset="1" stop-color="#a45f38"/>
+    </linearGradient>
+    <linearGradient id="bgStroke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.1"/>
+    </linearGradient>
+    <linearGradient id="glyph" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff8f2"/>
+      <stop offset="1" stop-color="#f0d8c4"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.28" cy="0.18" r="0.9">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.4"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <rect x="6" y="6" width="1012" height="1012" rx="225" fill="url(#glow)"/>
+  <rect x="13" y="13" width="998" height="998" rx="219" fill="none" stroke="url(#bgStroke)" stroke-width="6"/>
+
+  <ellipse cx="512" cy="500" rx="300" ry="300" fill="#7a3f22" opacity="0.22" filter="url(#soft)"/>
+
+  <path d="M 268 300 L 388 716 L 512 452 L 636 716 L 756 300"
+        fill="none" stroke="#7a3f22" stroke-opacity="0.3" stroke-width="104"
+        stroke-linecap="round" stroke-linejoin="round" transform="translate(0,16)"/>
+  <path d="M 268 300 L 388 716 L 512 452 L 636 716 L 756 300"
+        fill="none" stroke="url(#glyph)" stroke-width="100"
+        stroke-linecap="round" stroke-linejoin="round"/>
+
+  <line x1="286" y1="812" x2="738" y2="812" stroke="#fff8f2" stroke-width="30" stroke-linecap="round" opacity="0.95"/>
+  <circle cx="512" cy="812" r="22" fill="#fff8f2"/>
+</svg>

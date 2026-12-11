@@ -1003,3 +1003,105 @@ body[data-theme="dark"] .note-row { background: rgba(52, 60, 84, 0.68); border-c
 body[data-theme="dark"] .note-item { background: rgba(58, 68, 94, 0.72); border-color: rgba(255, 255, 255, 0.12); }
 body[data-theme="dark"] .note-item:hover { background: rgba(70, 82, 112, 0.82); }
 body[data-theme="dark"] .note-item.note-wps { background: rgba(52, 78, 112, 0.72); }
+
+/* ============================================================
+   v13b：内容区顶部 Dock 标签栏（玻璃胶囊版，可整段删除回退）
+   ============================================================ */
+.dock-tabs {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 0 0 auto;
+  min-height: 52px;
+  padding: 9px 22px 5px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.dock-tabs::-webkit-scrollbar { display: none; }
+
+.dock-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  height: 34px;
+  max-width: 180px;
+  padding: 0 10px 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border-soft);
+  background: var(--glass-tint);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  backdrop-filter: blur(14px) saturate(150%);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease,
+              color 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+.dock-tab:hover {
+  color: var(--text);
+  background: var(--glass-tint-strong);
+  transform: translateY(-1.5px);
+}
+.dock-tab.active {
+  color: var(--heading);
+  font-weight: 650;
+  border-color: var(--glass-border);
+  background: linear-gradient(180deg, var(--glass-tint-strong), var(--glass-tint));
+  box-shadow: inset 0 1px 0 var(--glass-highlight), 0 6px 18px rgba(126, 88, 68, 0.16);
+  transform: translateY(-1px);
+}
+.dock-tab.active .dock-tab-icon { color: var(--accent); }
+.dock-tab-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: inherit;
+  transition: color 0.22s ease;
+}
+.dock-tab-icon svg { width: 100%; height: 100%; }
+.dock-tab-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock-tab-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  margin-left: 1px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.5;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+.dock-tab:hover .dock-tab-close,
+.dock-tab.active .dock-tab-close { opacity: 0.9; }
+.dock-tab-close:hover {
+  background: rgba(128, 128, 128, 0.2);
+  color: var(--text);
+  opacity: 1;
+}
+/* 深色：选中态用冷色玻璃，避免暖白突兀 */
+body[data-theme="dark"] .dock-tab.active {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.09));
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 6px 20px rgba(0, 0, 0, 0.38);
+}
