@@ -298,12 +298,9 @@
             '<text x="' + (node.x - 10) + '" y="' + (node.y + 4) + '" text-anchor="middle" font-size="11" fill="' + cssVar('--accent', '#5b8def') + '">' +
             (node._folded ? '+' : '−') + '</text></g>'
         : '';
-      const handle = '<rect class="mind-resize" data-resize="' + esc(node._path) + '"' +
-        ' x="' + (node.x + w - 7) + '" y="' + (node.y - h / 2 + 8) + '" width="14" height="' + Math.max(14, h - 16) + '" rx="4"' +
-        ' fill="' + cssVar('--accent', '#5b8def') + '" opacity="0.45"/>';
       return '<g class="mind-node' + (selected ? ' selected' : '') + '" data-node="' + esc(node._path) + '">' +
         '<rect class="mind-node-box" x="' + node.x + '" y="' + (node.y - h / 2) + '" width="' + w + '" height="' + h + '" rx="8" fill="' + fill + '" stroke="' + stroke + '"/>' +
-        textNode + handle + toggle +
+        textNode + toggle +
         '</g>';
     }).join('');
 
@@ -476,25 +473,38 @@
     showTip('已移动到「' + target.text + '」下');
   }
 
+  // 判断鼠标是否位于节点右边缘热区（最右 12px，纵向留 4px 余量）
+  function isOnRightEdge(group, clientX) {
+    const box = group.querySelector('.mind-node-box');
+    if (!box) return false;
+    const r = box.getBoundingClientRect();
+    return clientX >= r.right - 12 && clientX <= r.right + 4;
+  }
+
   function bindMindEvents() {
     mindCanvas.querySelectorAll('.mind-node').forEach(function (group) {
       const path = group.dataset.node;
       group.addEventListener('mousedown', function (event) {
         if (event.button !== 0) return;
-        // 拖右侧手柄 = 调整该节点宽度（优先级高于移动节点）
-        const handle = event.target.closest('[data-resize]');
-        if (handle) {
-          const node = findNode(path);
-          if (!node) return;
-          event.preventDefault();
-          event.stopPropagation();
-          resizeState = { path: path, startX: event.clientX, startW: boxWidth(node) };
-          mindCanvas.classList.add('resizing');
-          return;
-        }
         if (event.target.closest('[data-toggle]')) return;
+        // 鼠标落在节点内部靠右边缘的热区 → 调整宽度（无可见提示，光标提示）
+        if (isOnRightEdge(group, event.clientX)) {
+          const node = findNode(path);
+          if (node) {
+            event.preventDefault();
+            event.stopPropagation();
+            resizeState = { path: path, startX: event.clientX, startW: boxWidth(node) };
+            mindCanvas.classList.add('resizing');
+            return;
+          }
+        }
         event.preventDefault();
         dragState = { path: path, x: event.clientX, y: event.clientY, moved: false };
+      });
+      // 悬停在右边缘热区时显示左右调整光标（替代原来的蓝色手柄提示）
+      group.addEventListener('mousemove', function (event) {
+        if (dragState || resizeState) return;
+        group.style.cursor = isOnRightEdge(group, event.clientX) ? 'ew-resize' : 'pointer';
       });
     });
 

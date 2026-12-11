@@ -91,11 +91,7 @@ body {
 .mind-node { cursor: pointer; }
 .mind-node-box { transition: filter 0.12s; }
 .mind-node:hover .mind-node-box { filter: drop-shadow(0 2px 4px rgba(91, 141, 239, 0.25)); }
-.mind-node:hover .mind-resize,
-.mind-node.selected .mind-resize { opacity: 0.95; }
-.mind-resize { cursor: ew-resize; transition: opacity 0.12s; }
 .mind-canvas.resizing, .mind-canvas.resizing .mind-node { cursor: ew-resize; }
-.mind-resize:hover { opacity: 1; }
 .mind-toggle { cursor: pointer; }
 .mind-canvas.dragging .mind-node { cursor: grabbing; }
 .mind-node.drag-ghost { opacity: 0.9; filter: drop-shadow(0 4px 8px rgba(91, 141, 239, 0.45)); }
