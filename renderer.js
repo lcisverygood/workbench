@@ -683,6 +683,10 @@
           if (!api || typeof api.pickWorkbookXlsx !== 'function') return Promise.resolve(null);
           return api.pickWorkbookXlsx();
         },
+        getPathForFile: function (file) {
+          if (!api || typeof api.getPathForFile !== 'function') return '';
+          return api.getPathForFile(file);
+        },
         readXlsx: function (filePath) {
           if (!api || typeof api.readWorkbookXlsx !== 'function') return Promise.resolve({ ok: false, message: '导入需要在桌面应用中运行' });
           return api.readWorkbookXlsx(filePath);

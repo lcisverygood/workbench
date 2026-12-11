@@ -575,3 +575,47 @@ body.wb-col-resizing { user-select: none; cursor: col-resize; }
 .wb-colpick-item input[type=checkbox] { width: 16px; height: 16px; cursor: pointer; accent-color: var(--accent); flex: 0 0 auto; }
 .wb-colpick-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wb-colpick-ok:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+/* ---------- 拖拽 .xlsx 文件导入的工作簿蒙层 ---------- */
+.wb-file-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--backdrop);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  border-radius: var(--radius);
+  pointer-events: none;
+}
+.wb-file-drop-overlay[hidden] { display: none; }
+.wb-file-drop-card {
+  width: min(440px, 90%);
+  padding: 38px 28px;
+  text-align: center;
+  border: 2px dashed var(--accent);
+  border-radius: 20px;
+  background: linear-gradient(160deg, var(--modal-grad-1), var(--modal-grad-2));
+  box-shadow: var(--glass-shadow);
+  -webkit-animation: wb-drop-in 0.18s ease-out;
+  animation: wb-drop-in 0.18s ease-out;
+}
+.wb-file-drop-icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.wb-file-drop-icon svg { width: 26px; height: 26px; }
+.wb-file-drop-title { font-size: 16px; font-weight: 600; color: var(--heading); margin-bottom: 8px; }
+.wb-file-drop-hint { font-size: 12.5px; color: var(--muted); line-height: 1.6; }
+@-webkit-keyframes wb-drop-in { from { transform: scale(0.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes wb-drop-in { from { transform: scale(0.96); opacity: 0; } to { transform: scale(1); opacity: 1; } }

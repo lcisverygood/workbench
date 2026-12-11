@@ -1251,34 +1251,42 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function importFromXlsx() {
-    if (!ctx || typeof ctx.pickXlsx !== 'function') { toast('导入需要在桌面应用中运行'); return; }
+  /* 读取一个已确定的文件路径并导入；点击选择文件与拖拽文件共用此逻辑 */
+  function importXlsxFile(filePath) {
+    if (!filePath) return;
+    if (!ctx || typeof ctx.readXlsx !== 'function') { toast('导入需要在桌面应用中运行'); return; }
     var tab = activeTab();
     if (!tab) { toast('请先新建一个标签页'); return; }
+    ctx.readXlsx(filePath).then(function (result) {
+      if (!result || !result.ok) { toast((result && result.message) || '读取 Excel 失败'); return; }
+      var headers = result.headers || [];
+      var expected = tab.columns.map(function (col) { return col.title; });
+      // 标题必须逐列、按顺序完全一致，否则阻止导入
+      var match = headers.length === expected.length && expected.every(function (title, i) { return headers[i] === title; });
+      if (!match) { showImportMismatch(tab, headers); return; }
+      var rows = result.rows || [];
+      if (!rows.length) { toast('文件里没有数据行，未导入'); return; }
+      var ignored = result.ignoredColumns || 0;
+      var ignoredHint = ignored ? '（已自动忽略 ' + ignored + ' 个空列）' : '';
+      confirmAction('导入 Excel', '将从「' + (result.sheetName || '工作表') + '」导入 ' + rows.length + ' 行数据到标签「' + (tab.name || '工作表') + '」，追加到现有数据后面' + ignoredHint + '。确定继续吗？', function () {
+        rows.forEach(function (record) {
+          var cells = {};
+          tab.columns.forEach(function (col, i) { cells[col.id] = escapeText(record[i]); });
+          tab.rows.push({ id: newId('wb-row'), cells: cells });
+        });
+        persist();
+        rerender();
+        toast('已导入 ' + rows.length + ' 行到「' + (tab.name || '工作表') + '」' + ignoredHint);
+      }, '确定导入');
+    }).catch(function (error) {
+      toast('导入失败：' + (error && error.message ? error.message : String(error)));
+    });
+  }
+
+  function importFromXlsx() {
+    if (!ctx || typeof ctx.pickXlsx !== 'function') { toast('导入需要在桌面应用中运行'); return; }
     ctx.pickXlsx().then(function (filePath) {
-      if (!filePath) return;
-      return ctx.readXlsx(filePath).then(function (result) {
-        if (!result || !result.ok) { toast((result && result.message) || '读取 Excel 失败'); return; }
-        var headers = result.headers || [];
-        var expected = tab.columns.map(function (col) { return col.title; });
-        // 标题必须逐列、按顺序完全一致，否则阻止导入
-        var match = headers.length === expected.length && expected.every(function (title, i) { return headers[i] === title; });
-        if (!match) { showImportMismatch(tab, headers); return; }
-        var rows = result.rows || [];
-        if (!rows.length) { toast('文件里没有数据行，未导入'); return; }
-        var ignored = result.ignoredColumns || 0;
-        var ignoredHint = ignored ? '（已自动忽略 ' + ignored + ' 个空列）' : '';
-        confirmAction('导入 Excel', '将从「' + (result.sheetName || '工作表') + '」导入 ' + rows.length + ' 行数据到标签「' + (tab.name || '工作表') + '」，追加到现有数据后面' + ignoredHint + '。确定继续吗？', function () {
-          rows.forEach(function (record) {
-            var cells = {};
-            tab.columns.forEach(function (col, i) { cells[col.id] = escapeText(record[i]); });
-            tab.rows.push({ id: newId('wb-row'), cells: cells });
-          });
-          persist();
-          rerender();
-          toast('已导入 ' + rows.length + ' 行到「' + (tab.name || '工作表') + '」' + ignoredHint);
-        }, '确定导入');
-      });
+      importXlsxFile(filePath);
     }).catch(function (error) {
       toast('导入失败：' + (error && error.message ? error.message : String(error)));
     });
@@ -1324,6 +1332,67 @@
     if (importBtn) importBtn.disabled = !activeTab();
   }
 
+  /* 把外部 .xlsx 文件拖进工作簿区域即可导入（与「导入」按钮共用校验逻辑）。
+     只响应包含 Files 的拖拽，避免干扰标签/行/列的 move 拖拽。 */
+  function attachFileDrop(root) {
+    var overlay = document.createElement('div');
+    overlay.className = 'wb-file-drop-overlay';
+    overlay.innerHTML =
+      '<div class="wb-file-drop-card">' +
+        '<div class="wb-file-drop-icon">' + ICON.import + '</div>' +
+        '<div class="wb-file-drop-title">松开即可导入 Excel</div>' +
+        '<div class="wb-file-drop-hint">支持 .xlsx · 标题行需与当前标签的列一致</div>' +
+      '</div>';
+    overlay.hidden = true;
+    root.appendChild(overlay);
+
+    var depth = 0; // 处理子元素进出导致的 dragenter/dragleave 抖动
+    function hasFiles(event) {
+      var types = event.dataTransfer && event.dataTransfer.types;
+      if (!types) return false;
+      // types 是 DOMStringList（部分环境无 includes），用 indexOf 兼容
+      return typeof types.indexOf === 'function' ? types.indexOf('Files') >= 0 : Array.prototype.indexOf.call(types, 'Files') >= 0;
+    }
+    function showOverlay() { if (!overlay.hidden) return; overlay.hidden = false; }
+    function hideOverlay() { if (overlay.hidden) return; depth = 0; overlay.hidden = true; }
+
+    root.addEventListener('dragenter', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      depth++;
+      showOverlay();
+    });
+    root.addEventListener('dragover', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      showOverlay();
+    });
+    root.addEventListener('dragleave', function (event) {
+      if (!hasFiles(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) hideOverlay();
+    });
+    root.addEventListener('drop', function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      hideOverlay();
+      var files = event.dataTransfer && event.dataTransfer.files;
+      if (!files || !files.length) { toast('没有检测到文件'); return; }
+      var file = null;
+      for (var i = 0; i < files.length; i++) {
+        if (/\.xlsx$/i.test(files[i].name || '')) { file = files[i]; break; }
+      }
+      if (!file) { toast('请拖入 .xlsx 格式的文件'); return; }
+      if (!ctx || typeof ctx.getPathForFile !== 'function') { toast('拖拽导入需要在桌面应用中运行'); return; }
+      var filePath = '';
+      try { filePath = ctx.getPathForFile(file); } catch (error) { filePath = ''; }
+      if (!filePath) { toast('无法读取拖入文件的路径，请改用「导入」按钮选择'); return; }
+      importXlsxFile(filePath);
+    });
+  }
+
   function render(appState, context) {
     state = appState;
     ctx = context;
@@ -1342,6 +1411,7 @@
       var wrap = root.querySelector('.wb-table-wrap');
       if (wrap) startAutoScroll(wrap);
     }, true);
+    attachFileDrop(root);
     renderTabs(root);
     renderToolbar(root);
     renderTable(root);
