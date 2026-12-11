@@ -152,7 +152,11 @@
   }
 
   function applySessionHighlight() {
-    if (table) table.querySelectorAll('tr, td').forEach(function (el) { el.classList.remove('selected'); });
+    // 必须把所有选中态类都清掉：备注格用的是 selected-cn / selected-reason，
+    // 只清 selected 会让旧高亮残留，表现为「再点一次取消不掉」。
+    if (table) table.querySelectorAll('tr, td').forEach(function (el) {
+      el.classList.remove('selected', 'selected-cn', 'selected-reason');
+    });
     if (!session) return;
     if (role === 'target') {
       (session.targets || []).forEach(function (sel) {
