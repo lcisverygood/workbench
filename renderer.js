@@ -2640,7 +2640,7 @@
     if (!payload || !payload.id || !state || !state.notes) return;
     const found = findNoteItem(payload.id);
     if (!found) return;
-    ['title', 'content', 'outline', 'view', 'attachments', 'mindOffsets', 'x', 'y', 'width', 'height', 'pinned'].forEach(function (key) {
+    ['title', 'content', 'outline', 'view', 'attachments', 'mindOffsets', 'mindWidths', 'x', 'y', 'width', 'height', 'pinned'].forEach(function (key) {
       if (payload[key] !== undefined) found.item[key] = payload[key];
     });
     save();

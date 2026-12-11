@@ -22,7 +22,18 @@
   let collapsed = new Set();
   let scale = 1;
   let dragState = null;
+  let resizeState = null; // 拖拽节点右边缘调整宽度
   let mindOffsets = {}; // path -> {dx,dy}，节点手动移动的偏移量（持久化）
+  let mindWidths = {}; // path -> 手动宽度（持久化）
+
+  const COL_GAP = 64;   // 相邻列之间固定留白
+  const V_GAP = 20;     // 同列相邻节点之间固定留白（按节点实际高度算，不再重叠）
+  const LINE_H = 18;    // 文本行高
+  const NODE_PAD_V = 12;// 节点上下内边距
+  const MIN_W = 96;
+  const MAX_W = 620;
+  const AUTO_W_MAX = 260; // 自动宽度上限：超过则换行，不再隐藏文字
+  let measureCtx = null;
 
   function pushUpdate(patch) {
     if (!api || !noteId) return;
@@ -39,7 +50,7 @@
     tip.textContent = message;
     clearTimeout(tipTimer);
     tipTimer = setTimeout(function () {
-      tip.textContent = '大纲与导图双向同步 · 双击节点编辑 · Tab 子节点 · Enter 同级 · Delete 删除 · 拖到空白处移动位置 · 拖到另一节点改父级';
+      tip.textContent = '大纲与导图双向同步 · 双击节点编辑 · 拖节点右边缘调宽度（自动换行）· 拖到空白处移动 · 拖到另一节点改父级';
     }, 2200);
   }
 
@@ -137,10 +148,50 @@
     return !!path && !!ancestorPath && path.indexOf(ancestorPath + '-') === 0;
   }
 
-  const COL_GAP = 64; // 相邻列之间的留白，避免长文本节点贴在一起
+  function measureText(text) {
+    try {
+      if (!measureCtx) {
+        measureCtx = document.createElement('canvas').getContext('2d');
+      }
+      measureCtx.font = '12px "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+      return measureCtx.measureText(String(text)).width;
+    } catch (e) {
+      return String(text).length * 12;
+    }
+  }
 
-  function boxWidth(text) {
-    return Math.min(210, Math.max(92, String(text).length * 14 + 28));
+  // 节点宽度：手动设置优先，否则按内容测算（封顶 AUTO_W_MAX，超出交给换行处理）
+  function boxWidth(node) {
+    if (!node) return MIN_W;
+    const manual = mindWidths[node._path];
+    if (Number.isFinite(manual)) return Math.max(MIN_W, Math.min(MAX_W, manual));
+    const text = String(node.text == null ? '' : node.text);
+    return Math.max(MIN_W, Math.min(AUTO_W_MAX, measureText(text) + 30));
+  }
+
+  // 按可用宽度把文字折成多行（逐字符测量，兼容中英文混排）
+  function wrapLines(text, width) {
+    const chars = Array.from(String(text == null ? '' : text));
+    const avail = Math.max(24, width - 24);
+    const lines = [];
+    let line = '';
+    chars.forEach(function (ch) {
+      if (ch === '\n') { lines.push(line); line = ''; return; }
+      const next = line + ch;
+      if (line && measureText(next) > avail) { lines.push(line); line = ch; }
+      else line = next;
+    });
+    lines.push(line);
+    return lines.length ? lines : [''];
+  }
+
+  function nodeLines(node) {
+    return wrapLines(node.text == null ? '' : node.text, boxWidth(node));
+  }
+
+  function nodeHeight(node) {
+    const lines = nodeLines(node).length;
+    return Math.max(34, lines * LINE_H + NODE_PAD_V);
   }
 
   function nodeOffset(node) {
@@ -151,13 +202,13 @@
     };
   }
 
-  // 动态列宽：每层 x = 前面各层最大节点宽度之和 + 列间距，
-  // 长文本节点会把后面的列整体推远，不会再与相邻节点贴在一起。
+  // 动态列宽 + 固定间距：列间固定 COL_GAP，同列相邻节点按各自实际高度留 V_GAP，
+  // 换行变高的节点会把后面的节点整体往下推开，不会贴在一起。
   function layoutTree(root) {
     const cursor = { y: 26 };
     const columnWidths = [];
     function measure(node, depth) {
-      columnWidths[depth] = Math.max(columnWidths[depth] || 0, boxWidth(node.text));
+      columnWidths[depth] = Math.max(columnWidths[depth] || 0, boxWidth(node));
       node.children.forEach(function (child) { measure(child, depth + 1); });
     }
     measure(root, 0);
@@ -169,29 +220,28 @@
       x += columnWidths[depth] + COL_GAP;
     }
 
-    let maxDepth = 0;
     let maxRight = 620;
     let maxBottom = 320;
     function walk(node, depth) {
       node.depth = depth;
-      maxDepth = Math.max(maxDepth, depth);
       const offset = nodeOffset(node);
       node.x = (columnX[depth] || 26) + offset.dx;
       node._folded = node.children.length > 0 && collapsed.has(node._path);
       const visible = node._folded ? [] : node.children;
+      const h = nodeHeight(node);
       if (!visible.length) {
-        node.y = cursor.y + offset.dy;
-        cursor.y += 50;
+        node.y = cursor.y + h / 2 + offset.dy;
+        cursor.y += h + V_GAP;
       } else {
         visible.forEach(function (child) { walk(child, depth + 1); });
         node.y = (visible[0].y + visible[visible.length - 1].y) / 2 + offset.dy;
       }
-      maxRight = Math.max(maxRight, node.x + boxWidth(node.text));
-      maxBottom = Math.max(maxBottom, node.y + 40);
+      maxRight = Math.max(maxRight, node.x + boxWidth(node));
+      maxBottom = Math.max(maxBottom, node.y + h / 2);
     }
     walk(root, 0);
     return {
-      height: Math.max(cursor.y + 26, maxBottom, 320),
+      height: Math.max(cursor.y + 20, maxBottom + 20, 320),
       width: Math.max(maxRight + 26, 620)
     };
   }
@@ -218,7 +268,7 @@
       nodes.push(node);
       if (node._folded) return;
       node.children.forEach(function (child) {
-        const x1 = node.x + boxWidth(node.text);
+        const x1 = node.x + boxWidth(node);
         const y1 = node.y;
         const x2 = child.x;
         const y2 = child.y;
@@ -229,23 +279,31 @@
     walk(tree);
 
     const rects = nodes.map(function (node, index) {
-      const w = boxWidth(node.text);
+      const w = boxWidth(node);
+      const h = nodeHeight(node);
       const isRoot = index === 0;
       const selected = node._path === selectedPath;
       const fill = isRoot ? cssVar('--accent', '#5b8def') : (selected ? cssVar('--mind-node-sel', '#e8f0ff') : cssVar('--mind-node-bg', '#fff'));
       const stroke = selected ? cssVar('--accent', '#5b8def') : (isRoot ? cssVar('--accent', '#5b8def') : cssVar('--mind-node-stroke', '#cbd8ea'));
       const color = isRoot ? '#fff' : cssVar('--mind-node-text', '#334155');
-      const label = String(node.text).length > 16 ? String(node.text).slice(0, 15) + '…' : node.text;
+      const lines = nodeLines(node);
+      const firstY = node.y - ((lines.length - 1) * LINE_H) / 2 + 4;
+      const textNode = '<text x="' + (node.x + w / 2) + '" y="' + firstY + '" text-anchor="middle" font-size="12" fill="' + color + '">' +
+        lines.map(function (line, i) {
+          return '<tspan x="' + (node.x + w / 2) + '" dy="' + (i === 0 ? 0 : LINE_H) + '">' + esc(line) + '</tspan>';
+        }).join('') + '</text>';
       const toggle = node.children.length
         ? '<g class="mind-toggle" data-toggle="' + esc(node._path) + '">' +
             '<circle cx="' + (node.x - 10) + '" cy="' + node.y + '" r="8" fill="' + cssVar('--mind-node-bg', '#fff') + '" stroke="' + cssVar('--mind-edge', '#9db9ef') + '"/>' +
             '<text x="' + (node.x - 10) + '" y="' + (node.y + 4) + '" text-anchor="middle" font-size="11" fill="' + cssVar('--accent', '#5b8def') + '">' +
             (node._folded ? '+' : '−') + '</text></g>'
         : '';
+      const handle = '<rect class="mind-resize" data-resize="' + esc(node._path) + '"' +
+        ' x="' + (node.x + w - 7) + '" y="' + (node.y - h / 2 + 8) + '" width="14" height="' + Math.max(14, h - 16) + '" rx="4"' +
+        ' fill="' + cssVar('--accent', '#5b8def') + '" opacity="0.45"/>';
       return '<g class="mind-node' + (selected ? ' selected' : '') + '" data-node="' + esc(node._path) + '">' +
-        '<rect class="mind-node-box" x="' + node.x + '" y="' + (node.y - 17) + '" width="' + w + '" height="34" rx="8" fill="' + fill + '" stroke="' + stroke + '"/>' +
-        '<text x="' + (node.x + w / 2) + '" y="' + (node.y + 4) + '" text-anchor="middle" font-size="12" fill="' + color + '">' + esc(label) + '</text>' +
-        toggle +
+        '<rect class="mind-node-box" x="' + node.x + '" y="' + (node.y - h / 2) + '" width="' + w + '" height="' + h + '" rx="8" fill="' + fill + '" stroke="' + stroke + '"/>' +
+        textNode + handle + toggle +
         '</g>';
     }).join('');
 
@@ -266,7 +324,8 @@
     const node = findNode(selectedPath);
     mindPanel.querySelectorAll('[data-mind]').forEach(function (button) {
       const action = button.dataset.mind;
-      if (action === 'sibling' || action === 'delete' || action === 'up' || action === 'down') {
+      if (action === 'sibling' || action === 'delete' || action === 'up' || action === 'down' ||
+          action === 'widthdown' || action === 'widthup' || action === 'widthauto') {
         button.disabled = !selectedPath;
       } else if (action === 'edit') {
         button.disabled = !node;
@@ -295,9 +354,9 @@
     const editor = document.getElementById('nodeEditor');
     if (!editor) return;
     editor.style.left = (node.x * scale) + 'px';
-    editor.style.top = ((node.y - 17) * scale) + 'px';
-    editor.style.width = (boxWidth(node.text) * scale) + 'px';
-    editor.style.height = (34 * scale) + 'px';
+    editor.style.top = ((node.y - nodeHeight(node) / 2) * scale) + 'px';
+    editor.style.width = (boxWidth(node) * scale) + 'px';
+    editor.style.height = (nodeHeight(node) * scale) + 'px';
     editor.style.fontSize = (12 * scale) + 'px';
     editor.value = node.text;
     editor.hidden = false;
@@ -365,11 +424,30 @@
     renderMind();
   }
 
+  function adjustWidth(delta) {
+    const node = findNode(selectedPath);
+    if (!node) { showTip('请先选中一个节点'); return; }
+    const next = Math.max(MIN_W, Math.min(MAX_W, boxWidth(node) + delta));
+    mindWidths[selectedPath] = next;
+    scheduleUpdate({ mindWidths: mindWidths });
+    renderMind();
+    showTip('节点宽度已调整，文字会自动换行');
+  }
+
+  function resetWidth() {
+    if (!selectedPath) { showTip('请先选中一个节点'); return; }
+    delete mindWidths[selectedPath];
+    scheduleUpdate({ mindWidths: mindWidths });
+    renderMind();
+    showTip('已恢复该节点宽度自适应');
+  }
+
   function resetPositions() {
     mindOffsets = {};
-    scheduleUpdate({ mindOffsets: mindOffsets });
+    mindWidths = {};
+    scheduleUpdate({ mindOffsets: mindOffsets, mindWidths: mindWidths });
     renderMind();
-    showTip('已恢复自动排列');
+    showTip('已恢复自动排列与自适应宽度');
   }
 
   function moveSibling(offset) {
@@ -402,8 +480,19 @@
     mindCanvas.querySelectorAll('.mind-node').forEach(function (group) {
       const path = group.dataset.node;
       group.addEventListener('mousedown', function (event) {
-        if (event.target.closest('[data-toggle]')) return;
         if (event.button !== 0) return;
+        // 拖右侧手柄 = 调整该节点宽度（优先级高于移动节点）
+        const handle = event.target.closest('[data-resize]');
+        if (handle) {
+          const node = findNode(path);
+          if (!node) return;
+          event.preventDefault();
+          event.stopPropagation();
+          resizeState = { path: path, startX: event.clientX, startW: boxWidth(node) };
+          mindCanvas.classList.add('resizing');
+          return;
+        }
+        if (event.target.closest('[data-toggle]')) return;
         event.preventDefault();
         dragState = { path: path, x: event.clientX, y: event.clientY, moved: false };
       });
@@ -440,6 +529,15 @@
   }
 
   document.addEventListener('mousemove', function (event) {
+    if (resizeState) {
+      const dw = (event.clientX - resizeState.startX) / scale;
+      const width = Math.max(MIN_W, Math.min(MAX_W, resizeState.startW + dw));
+      if (mindWidths[resizeState.path] !== width) {
+        mindWidths[resizeState.path] = width;
+        renderMind();
+      }
+      return;
+    }
     if (!dragState || !dragState.path) return;
     const dx = event.clientX - dragState.x;
     const dy = event.clientY - dragState.y;
@@ -476,7 +574,7 @@
         const child = findNode(edge.dataset.to);
         if (parent && child) {
           edge.setAttribute('d', edgePath(
-            parent.x + boxWidth(parent.text), parent.y,
+            parent.x + boxWidth(parent), parent.y,
             child.x + sx, child.y + sy
           ));
         }
@@ -493,6 +591,13 @@
   });
 
   document.addEventListener('mouseup', function (event) {
+    if (resizeState) {
+      resizeState = null;
+      mindCanvas.classList.remove('resizing');
+      scheduleUpdate({ mindWidths: mindWidths });
+      showTip('已调整节点宽度，文字会自动换行');
+      return;
+    }
     if (!dragState) return;
     const state = dragState;
     dragState = null;
@@ -537,6 +642,9 @@
       else if (action === 'edit') startEdit(selectedPath);
       else if (action === 'delete') deleteNode();
       else if (action === 'collapse') toggleCollapse();
+      else if (action === 'widthdown') adjustWidth(-24);
+      else if (action === 'widthup') adjustWidth(24);
+      else if (action === 'widthauto') resetWidth();
       else if (action === 'resetpos') resetPositions();
       else if (action === 'up') moveSibling(-1);
       else if (action === 'down') moveSibling(1);
@@ -684,7 +792,7 @@
 
   closeBtn.addEventListener('click', function () {
     clearTimeout(saveTimer);
-    pushUpdate({ title: titleInput.value, outline: outlineInput.value, view: currentView, attachments: attachments, mindOffsets: mindOffsets });
+    pushUpdate({ title: titleInput.value, outline: outlineInput.value, view: currentView, attachments: attachments, mindOffsets: mindOffsets, mindWidths: mindWidths });
     if (api && noteId) api.close(noteId);
   });
 
@@ -705,6 +813,7 @@
       currentView = note.view === 'outline' ? 'outline' : 'mind';
       attachments = note.attachments || [];
       mindOffsets = note.mindOffsets && typeof note.mindOffsets === 'object' ? note.mindOffsets : {};
+      mindWidths = note.mindWidths && typeof note.mindWidths === 'object' ? note.mindWidths : {};
       renderAttachments();
       renderOutlinePreview();
       syncView();

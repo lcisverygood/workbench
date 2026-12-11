@@ -16,7 +16,7 @@
       </div>
       <button id="closeBtn" class="mind-close" title="关闭">×</button>
     </header>
-    <div id="mindTip" class="mind-tip">大纲与导图双向同步 · 双击节点编辑 · Tab 子节点 · Enter 同级 · Delete 删除 · 拖到空白处移动位置 · 拖到另一节点改父级</div>
+    <div id="mindTip" class="mind-tip">大纲与导图双向同步 · 双击节点编辑 · 拖节点右边缘调宽度（自动换行）· 拖到空白处移动 · 拖到另一节点改父级</div>
     <main class="mind-main">
       <section id="outlinePanel" class="mind-panel">
         <div class="outline-split">
@@ -40,7 +40,11 @@
           <button type="button" data-mind="up" title="上移同级">↑</button>
           <button type="button" data-mind="down" title="下移同级">↓</button>
           <button type="button" data-mind="collapse" title="折叠或展开子节点">折叠</button>
-          <button type="button" data-mind="resetpos" title="清除手动移动的位移，恢复自动排列">复位</button>
+          <span class="mind-tool-sep"></span>
+          <button type="button" data-mind="widthdown" title="减小选中节点宽度">宽度−</button>
+          <button type="button" data-mind="widthup" title="增大选中节点宽度">宽度＋</button>
+          <button type="button" data-mind="widthauto" title="恢复选中节点宽度自适应">自适应</button>
+          <button type="button" data-mind="resetpos" title="清除手动位移与宽度，恢复自动排列">复位</button>
           <span class="mind-tool-sep"></span>
           <button type="button" data-mind="zoomout" title="缩小">−</button>
           <button type="button" data-mind="zoomreset" title="恢复 100%">100%</button>
