@@ -306,13 +306,28 @@ ipcMain.handle('workbook:readXlsx', async function (_event, filePath) {
     const ws = wb.Sheets[sheetName];
     const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
     if (!aoa.length) return { ok: true, headers: [], rows: [], sheetName: sheetName };
-    const headers = aoa[0].map(function (h) { return String(h == null ? '' : h).trim(); });
+    // Excel 常把删过内容/只设了格式的空列算进 !ref（本例 A1:P57 里 D~P 全空）。
+    // 这类「幽灵列」标题为空且所有数据行也为空，先剔除再做严格标题校验，
+    // 避免用户自己的文件被误判为「多出这些列」而导入失败。
+    const width = aoa.reduce(function (m, r) { return Array.isArray(r) ? Math.max(m, r.length) : m; }, 0);
+    const keep = [];
+    for (let c = 0; c < width; c++) {
+      const title = String((aoa[0] && aoa[0][c]) == null ? '' : aoa[0][c]).trim();
+      if (title) { keep.push(c); continue; }
+      let hasData = false;
+      for (let r = 1; r < aoa.length && !hasData; r++) {
+        if (String((aoa[r] && aoa[r][c]) == null ? '' : aoa[r][c]).trim() !== '') hasData = true;
+      }
+      if (hasData) keep.push(c); // 无标题但有数据的列保留，交由严格校验提示
+    }
+    const ignoredColumns = width - keep.length;
+    const headers = keep.map(function (c) { return String((aoa[0] && aoa[0][c]) == null ? '' : aoa[0][c]).trim(); });
     const rows = aoa.slice(1)
       .filter(function (r) { return Array.isArray(r) && r.some(function (v) { return String(v == null ? '' : v).trim() !== ''; }); })
       .map(function (r) {
-        return headers.map(function (_, i) { return String(r[i] == null ? '' : r[i]).trim(); });
+        return keep.map(function (c) { return String((r && r[c]) == null ? '' : r[c]).trim(); });
       });
-    return { ok: true, headers: headers, rows: rows, sheetName: sheetName };
+    return { ok: true, headers: headers, rows: rows, sheetName: sheetName, ignoredColumns: ignoredColumns };
   } catch (error) {
     return { ok: false, message: '读取 Excel 失败：' + (error && error.message ? error.message : String(error)) };
   }

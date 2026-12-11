@@ -1266,7 +1266,9 @@
         if (!match) { showImportMismatch(tab, headers); return; }
         var rows = result.rows || [];
         if (!rows.length) { toast('文件里没有数据行，未导入'); return; }
-        confirmAction('导入 Excel', '将从「' + (result.sheetName || '工作表') + '」导入 ' + rows.length + ' 行数据到标签「' + (tab.name || '工作表') + '」，追加到现有数据后面。确定继续吗？', function () {
+        var ignored = result.ignoredColumns || 0;
+        var ignoredHint = ignored ? '（已自动忽略 ' + ignored + ' 个空列）' : '';
+        confirmAction('导入 Excel', '将从「' + (result.sheetName || '工作表') + '」导入 ' + rows.length + ' 行数据到标签「' + (tab.name || '工作表') + '」，追加到现有数据后面' + ignoredHint + '。确定继续吗？', function () {
           rows.forEach(function (record) {
             var cells = {};
             tab.columns.forEach(function (col, i) { cells[col.id] = escapeText(record[i]); });
@@ -1274,7 +1276,7 @@
           });
           persist();
           rerender();
-          toast('已导入 ' + rows.length + ' 行到「' + (tab.name || '工作表') + '」');
+          toast('已导入 ' + rows.length + ' 行到「' + (tab.name || '工作表') + '」' + ignoredHint);
         }, '确定导入');
       });
     }).catch(function (error) {
