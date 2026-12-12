@@ -197,25 +197,31 @@
     toastTimer = setTimeout(function () { els.toast.hidden = true; }, 2800);
   }
 
-  /* 美化确认弹窗：复用工作簿的 wb-confirm 样式，替代丑陋的原生 confirm */
-  function showConfirm(title, message, onYes, okLabel) {
+  /* 美化确认弹窗：复用工作簿的 wb-confirm 样式，替代丑陋的原生 confirm
+   * options 可选：{ okLabel, okClass, iconHtml } —— 兼容旧的第 4 个字符串参数 okLabel */
+  function showConfirm(title, message, onYes, okLabel, options) {
+    var opts = (options && typeof options === 'object') ? options : {};
+    var label = opts.okLabel || (typeof okLabel === 'string' ? okLabel : '') || '确定删除';
+    var okClass = opts.okClass || 'wb-btn-danger';
+    var iconHtml = opts.iconHtml ||
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.5 20h19z"/><path d="M12 9v5M12 17.2v.1"/></svg>';
     var backdrop = document.createElement('div');
     backdrop.className = 'wb-prompt-backdrop';
     var box = document.createElement('div');
     box.className = 'wb-confirm';
     box.innerHTML =
-      '<div class="wb-confirm-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L2.5 20h19z"/><path d="M12 9v5M12 17.2v.1"/></svg></div>' +
+      '<div class="wb-confirm-icon">' + iconHtml + '</div>' +
       '<div class="wb-confirm-title"></div>' +
       '<div class="wb-confirm-message"></div>' +
       '<div class="wb-prompt-actions">' +
       '<button type="button" class="wb-btn wb-btn-ghost wb-confirm-cancel">取消</button>' +
-      '<button type="button" class="wb-btn wb-btn-danger wb-confirm-ok"></button>' +
+      '<button type="button" class="wb-btn ' + okClass + ' wb-confirm-ok"></button>' +
       '</div>';
     backdrop.appendChild(box);
     document.body.appendChild(backdrop);
     box.querySelector('.wb-confirm-title').textContent = title;
     box.querySelector('.wb-confirm-message').textContent = message;
-    box.querySelector('.wb-confirm-ok').textContent = okLabel || '确定删除';
+    box.querySelector('.wb-confirm-ok').textContent = label;
     var finished = false;
     function close() {
       if (finished) return;
@@ -2330,6 +2336,8 @@
         '</div>' +
         '<p class="icon-note">上传图片后会同时更新：<b>软件内图标</b>、<b>窗口与任务栏图标</b>、<b>桌面与开始菜单快捷方式图标</b>。' +
           '图片会自动裁剪成正方形，数据保存在本地，覆盖安装新版本也不会丢失。安装包与 exe 本体图标不受影响。</p>' +
+          '<p class="icon-note icon-note-tip">提示：Windows 会缓存图标，桌面图标通常会自动刷新；若<b>任务栏图标</b>暂时没变，' +
+          '完全退出软件后重新打开即可（必要时重启资源管理器）。</p>' +
         '<div class="icon-drop" data-drop="1">也可以把图片拖到这里上传</div>' +
         '<div class="modal-foot">' +
           (custom ? '<button class="btn-cancel btn-danger" data-reset="1" type="button">恢复默认</button>' : '') +
@@ -2387,8 +2395,25 @@
     iconState = result.state || { active: true, dataUrl: null, sourceName: filePath };
     applyBrandIcon();
     renderIconModal();
-    const updated = result.shortcuts && result.shortcuts.updated;
-    toast('图标已更新' + (updated ? '，已同步 ' + updated + ' 个快捷方式' : '（当前未找到快捷方式，窗口图标已生效）'));
+    const shortcuts = result.shortcuts || {};
+    const updated = shortcuts.updated;
+    let msg = '图标已更新';
+    if (updated) msg += '，已同步 ' + updated + ' 个快捷方式';
+    else msg += '（当前未找到快捷方式，窗口图标已生效）';
+    toast(msg);
+    askRestart('图标已更新', '软件内图标已经生效。要让任务栏和快捷方式的图标也完全更新，需要重启软件。是否现在重启？');
+  }
+
+  // 换图标 / 恢复默认后询问是否重启，让任务栏与快捷方式图标完全生效
+  function askRestart(title, message) {
+    if (!api || typeof api.restartApp !== 'function') return;
+    const restartIcon =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
+    showConfirm(title, message, async function () {
+      toast('正在重启…');
+      try { await api.restartApp(); } catch (error) { toast('重启失败：' + (error && error.message ? error.message : error)); }
+    }, '', { okLabel: '立即重启', okClass: 'wb-btn-primary', iconHtml: restartIcon });
   }
 
   async function resetCustomIcon() {
@@ -2398,6 +2423,7 @@
     applyBrandIcon();
     renderIconModal();
     toast('已恢复默认图标');
+    askRestart('已恢复默认图标', '软件内图标已经恢复默认。要让任务栏和快捷方式也变回默认图标，需要重启软件。是否现在重启？');
   }
 
   function openAllModal() {

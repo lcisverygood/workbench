@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('workbench', {
   pickIcon: () => ipcRenderer.invoke('icon:pick'),
   applyIcon: (filePath) => ipcRenderer.invoke('icon:apply', filePath),
   resetIcon: () => ipcRenderer.invoke('icon:reset'),
+  restartApp: () => ipcRenderer.invoke('app:restart'),
   runScript: (payload) => ipcRenderer.invoke('script:run', payload),
   collectScriptResults: (payload) => ipcRenderer.invoke('script:collect', payload),
   searchFileContents: (paths) => ipcRenderer.invoke('search:fileContents', paths),

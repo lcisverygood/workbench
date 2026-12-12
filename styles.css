@@ -484,6 +484,11 @@ button { cursor: pointer; }
 .icon-current-sub { font-size: 12px; color: var(--muted); line-height: 1.6; word-break: break-all; }
 .icon-note { font-size: 12px; color: var(--muted); line-height: 1.7; margin: 14px 0 0; }
 .icon-note b { color: var(--text, #2b3547); font-weight: 600; }
+.icon-note-tip {
+  margin-top: 8px; padding: 8px 10px; border-radius: 8px;
+  background: var(--accent-soft, rgba(79, 124, 255, .1));
+  border-left: 3px solid var(--accent, #4f7cff);
+}
 .icon-drop {
   margin-top: 12px; border: 1.5px dashed var(--line-strong); border-radius: 12px;
   padding: 18px; text-align: center; font-size: 12.5px; color: var(--muted); cursor: pointer;

@@ -831,6 +831,18 @@ ipcMain.handle('icon:reset', async function () {
   }
 });
 
+// 重启应用：让自定义图标在任务栏 / 快捷方式上完全生效
+ipcMain.handle('app:restart', async function () {
+  try {
+    // 开发模式下 app.relaunch 会用当前 argv 重启，打包后同样适用
+    app.relaunch();
+    app.exit(0);
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: String(error && error.message ? error.message : error) };
+  }
+});
+
 ipcMain.handle('state:load', async () => {
   try {
     const stateFile = getStateFile();

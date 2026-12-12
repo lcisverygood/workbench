@@ -32,23 +32,35 @@ function readConfig() {
   }
 }
 
-// 把 PNG 数据包装成 ICO（Vista+ 支持 PNG 压缩的图标），Windows 快捷方式与窗口图标通用
-function pngBufferToIco(pngBuffer, size) {
-  const dim = size >= 256 ? 0 : size; // ICO 中 0 表示 256
+// 生成 Windows 兼容的「多尺寸」ICO：一张 256 PNG 在小图标尺寸下常被 explorer 回退成 exe 默认图标，
+// 因此这里打包 16/24/32/48/64/128/256 多个 PNG 条目，桌面/任务栏在各缩放比例下都能正确显示。
+const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256];
+
+function makeMultiSizeIco(image) {
   const header = Buffer.alloc(6);
-  header.writeUInt16LE(0, 0);  // reserved
-  header.writeUInt16LE(1, 2);  // type: icon
-  header.writeUInt16LE(1, 4);  // image count
-  const entry = Buffer.alloc(16);
-  entry.writeUInt8(dim, 0);    // width
-  entry.writeUInt8(dim, 1);    // height
-  entry.writeUInt8(0, 2);      // color count
-  entry.writeUInt8(0, 3);      // reserved
-  entry.writeUInt16LE(1, 4);   // planes
-  entry.writeUInt16LE(32, 6);  // bit count
-  entry.writeUInt32LE(pngBuffer.length, 8);  // bytes in resource
-  entry.writeUInt32LE(22, 12); // image offset
-  return Buffer.concat([header, entry, pngBuffer]);
+  header.writeUInt16LE(0, 0);                 // reserved
+  header.writeUInt16LE(1, 2);                 // type: icon
+  header.writeUInt16LE(ICO_SIZES.length, 4);  // image count
+
+  const entries = [];
+  const chunks = [];
+  let offset = 6 + ICO_SIZES.length * 16;
+  for (const size of ICO_SIZES) {
+    const png = image.resize({ width: size, height: size, quality: 'best' }).toPNG();
+    const entry = Buffer.alloc(16);
+    entry.writeUInt8(size >= 256 ? 0 : size, 0); // 0 表示 256
+    entry.writeUInt8(size >= 256 ? 0 : size, 1);
+    entry.writeUInt8(0, 2);                      // color count
+    entry.writeUInt8(0, 3);                      // reserved
+    entry.writeUInt16LE(1, 4);                   // planes
+    entry.writeUInt16LE(32, 6);                  // bit count
+    entry.writeUInt32LE(png.length, 8);          // bytes in resource
+    entry.writeUInt32LE(offset, 12);             // image offset
+    entries.push(entry);
+    chunks.push(png);
+    offset += png.length;
+  }
+  return Buffer.concat([header].concat(entries, chunks));
 }
 
 function getState() {
@@ -92,49 +104,105 @@ function psQuote(value) {
   return "'" + String(value).replace(/'/g, "''") + "'";
 }
 
+// 通知 Windows 刷新 shell 图标缓存。改完 .lnk 的 IconLocation 后必须调用，
+// 否则 explorer 会继续从 IconCache.db 里读旧图标，桌面和任务栏看起来「没变化」。
+function refreshIconCache() {
+  if (process.platform !== 'win32') return false;
+  const script = [
+    'try {',
+    '  Add-Type -TypeDefinition @\'',
+    'using System;',
+    'using System.Runtime.InteropServices;',
+    'public class WbIconCache {',
+    '  [DllImport("shell32.dll")] public static extern void SHChangeNotify(int e, uint f, IntPtr a, IntPtr b);',
+    '}',
+    '\'@',
+    '  # SHCNE_ASSOCCHANGED = 0x08000000, SHCNF_IDLIST = 0x0000',
+    '  [WbIconCache]::SHChangeNotify(0x08000000, 0x0000, [IntPtr]::Zero, [IntPtr]::Zero)',
+    '  Write-Output 1',
+    '} catch {',
+    '  # 兜底：部分系统可用该方式触发系统参数刷新',
+    '  Start-Process -FilePath rundll32.exe -ArgumentList "user32.dll,UpdatePerUserSystemParameters" -WindowStyle Hidden',
+    '  Write-Output 0',
+    '}'
+  ].join('\n');
+  try {
+    const result = spawnSync('powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script],
+      { encoding: 'utf8', windowsHide: true, timeout: 15000 });
+    return !result.error && result.status === 0;
+  } catch (error) {
+    return false;
+  }
+}
+
 // 更新桌面 / 开始菜单快捷方式的图标；icoPath 为 null 时恢复为 exe 默认图标
 function updateShortcuts(icoPath) {
   if (process.platform !== 'win32') return { ok: true, updated: 0, skipped: true };
   const exe = app.getPath('exe');
+  const exeName = path.basename(exe).toLowerCase();
   const iconLocation = icoPath ? (icoPath + ',0') : (exe + ',0');
+  const home = app.getPath('home');
   const dirs = [
     app.getPath('desktop'),
     path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
     path.join(process.env.PUBLIC || 'C:\\Users\\Public', 'Desktop'),
-    path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs')
-  ].filter(function (dir) { return dir && fs.existsSync(dir); });
+    path.join(process.env.PROGRAMDATA || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
+    path.join(home, 'Desktop'),
+    path.join(home, 'OneDrive', 'Desktop'),
+    path.join(home, 'OneDrive - Personal', 'Desktop')
+  ].filter(function (dir, i, arr) { return dir && fs.existsSync(dir) && arr.indexOf(dir) === i; });
   if (!dirs.length) return { ok: true, updated: 0 };
 
   const script = [
     "$ErrorActionPreference = 'SilentlyContinue'",
     '$exe = ' + psQuote(exe),
+    '$exeName = ' + psQuote(exeName),
     '$icon = ' + psQuote(iconLocation),
     '$dirs = @(' + dirs.map(psQuote).join(',') + ')',
     '$sh = New-Object -ComObject WScript.Shell',
     '$count = 0',
     'foreach ($dir in $dirs) {',
     '  Get-ChildItem -LiteralPath $dir -Recurse -Filter *.lnk | ForEach-Object {',
-    '    $link = $sh.CreateShortcut($_.FullName)',
-    '    $target = $link.TargetPath',
-    '    if ($target -and ([string]$target).TrimEnd("\\\\") -ieq ([string]$exe).TrimEnd("\\\\")) {',
-    '      $link.IconLocation = $icon',
-    '      $link.Save()',
-    '      $script:count++',
+    '    $link = $null',
+    '    try { $link = $sh.CreateShortcut($_.FullName) } catch { return }',
+    '    $target = [string]$link.TargetPath',
+    '    $base = [string]$_.BaseName',
+    '    # 命中条件：目标 exe 完全一致，或快捷方式名含 workbench（覆盖被改写过目标的快捷方式）',
+    '    $hit = $false',
+    '    if ($target -and $target.TrimEnd([char]92) -ieq $exe.TrimEnd([char]92)) { $hit = $true }',
+    '    elseif ($base -match "workbench" -or $_.Name -match "workbench") { $hit = $true }',
+    '    if ($hit) {',
+    '      try {',
+    '        $link.IconLocation = $icon',
+    '        $link.Save()',
+    '        $script:count++',
+    '      } catch { }',
     '    }',
     '  }',
     '}',
     'Write-Output $count'
   ].join('\n');
 
+  let updated = 0;
+  let ok = true;
+  let error = null;
   try {
     const result = spawnSync('powershell.exe',
       ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', script],
-      { encoding: 'utf8', windowsHide: true, timeout: 15000 });
-    const updated = parseInt(String(result.stdout || '').trim(), 10);
-    return { ok: !result.error && result.status === 0, updated: Number.isFinite(updated) ? updated : 0, error: result.error ? String(result.error) : null };
-  } catch (error) {
-    return { ok: false, updated: 0, error: String(error && error.message ? error.message : error) };
+      { encoding: 'utf8', windowsHide: true, timeout: 20000 });
+    const parsed = parseInt(String(result.stdout || '').trim(), 10);
+    updated = Number.isFinite(parsed) ? parsed : 0;
+    ok = !result.error && result.status === 0;
+    error = result.error ? String(result.error) : null;
+  } catch (e) {
+    ok = false;
+    error = String(e && e.message ? e.message : e);
   }
+
+  // 关键：无论是否命中快捷方式，都刷新一次图标缓存，让已改过的图标立即显示
+  const refreshed = refreshIconCache();
+  return { ok: ok, updated: updated, refreshed: refreshed, error: error };
 }
 
 function applyImage(filePath) {
@@ -161,7 +229,7 @@ function applyImage(filePath) {
 
   ensureDir();
   fs.writeFileSync(pngFile(), pngBuffer);
-  fs.writeFileSync(icoFile(), pngBufferToIco(pngBuffer, 256));
+  fs.writeFileSync(icoFile(), makeMultiSizeIco(image));
   fs.writeFileSync(configFile(), JSON.stringify({
     active: true,
     sourceName: path.basename(filePath),
