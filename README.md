@@ -45,9 +45,17 @@
 - 可配置结果收集目录（默认扫描桌面，可添加脚本固定输出目录）
 - 支持"刷新结果"补收延迟生成的文件
 
+### 🚚 物流
+- 拖入含 `trackingCode` 列的 .xlsx，自动识别单号列与单号数量
+- USPS（20–22 位纯数字）：每批 35 个自动复制单号，去 USPS 页面查完把整页结果全选粘贴回来解析，自动切下一批
+- UPS（`1Z` 开头 18 位）：免账号后台模拟浏览器自动查询（无需 UPS 开发者凭据，首次启动约 10 秒）
+- 回填规则：Delivered → `日期 Echo.PD`；在途/异常 → `日期 Echo.PD-On the way`；预计送达 → `日期 Echo.PD-Expected Delivery 月日`；待取件 → `日期 Echo.Awaiting Customer Pickup 事件日期 Raifah **`；仅建面单留空
+- 结果表展示时把 `trackingCode` 列放在 `KNET订单编号` 前一列方便对照；横向/纵向滚动位置在切回窗口或界面重绘后保持
+- 点「导出表格」才生成新文件（原表所有列 + 回填文本），不会自动导出
+
 ## 安装与使用
 
-1. 从 [Releases 页面](https://github.com/lcisverygood/workbench/releases/latest) 下载最新版安装包（当前为 `Workbench-1.6.0-Setup.exe`），双击安装
+1. 从 [Releases 页面](https://github.com/lcisverygood/workbench/releases/latest) 下载最新版安装包（当前为 `Workbench-1.7.0-Setup.exe`），双击安装
 2. 安装后从桌面快捷方式启动即可，无需安装 Node.js 或其他环境
 3. Windows 可能提示"未知发布者"，点击"更多信息 → 仍要运行"即可（应用未做代码签名）
 
@@ -87,6 +95,7 @@ npm start          # 启动，界面与 Windows 一致
 
 ## 版本
 
+- 1.7.0 — 新增「物流」Dock：拖入含 trackingCode 列的 xlsx，USPS 单号每批 35 个复制粘贴批量查、UPS 1Z 单号免账号后台模拟浏览器自动查（无需开发者凭据）；结果自动回填并按规则生成 `Echo.PD / Echo.PD-On the way / Echo.PD-Expected Delivery / Echo.Awaiting Customer Pickup` 文本；展示时 trackingCode 列前移到 KNET订单编号 前一列，表格上下左右滚动位置在重绘与切回窗口后保持；「导出表格」改为手动触发，不再自动生成文件；修复自定义图标刷新与换图标后重启提示
 - 1.6.0 — 自定义软件图标：点击左侧 Dock 的 W 徽标上传图片，自动裁剪后同时更新软件内图标、窗口/任务栏图标、桌面与开始菜单快捷方式图标（数据存本地，覆盖安装不丢；exe 本体图标不变）；工作簿支持拖拽 .xlsx 导入；钉窗跨窗接力回填（StockX/GOAT 场景，预览生成后可自动清空选中）；思维导图长文本自动换行、节点宽度可调、固定列距与节点间距，去掉蓝色调整手柄改为节点右缘热区拖拽；脚本分区/脚本删除弹窗改为统一美化样式
 - 1.5.0 — 工作簿「钉桌面」：选中多行后可选列钉到桌面独立置顶小窗（只读快照、可拖动、单元格一键复制 + 提示）；新增 .xlsx 导入/导出（导入严格校验标题行，自动忽略空列）；修复切换 Dock 后批量操作栏消失的问题
 - 1.4.0 — 新增顶部 Dock 标签栏（用过的模块生成可关闭标签，快速切回，重启后重建）；标签栏改为玻璃胶囊样式；软件图标由 Electron 默认图标换成暖铜色 W 徽标（桌面 / 任务栏 / 安装包均生效）

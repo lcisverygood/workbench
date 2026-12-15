@@ -523,6 +523,7 @@ body.wb-col-resizing { user-select: none; cursor: col-resize; }
   background: var(--danger-soft);
 }
 .wb-confirm-icon svg { width: 26px; height: 26px; }
+.wb-confirm-icon.is-info { color: var(--accent); background: var(--accent-soft); }
 .wb-confirm-title { margin-bottom: 8px; }
 .wb-confirm-message { font-size: 13px; color: var(--muted); line-height: 1.55; }
 .wb-confirm .wb-prompt-actions { justify-content: center; }

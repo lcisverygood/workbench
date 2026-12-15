@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="glass-theme.css">
   <!-- 工作簿 Dock 与 Dock 聚光灯：删除本行即可回退 -->
   <link rel="stylesheet" href="workbook.css">
+  <!-- 物流单号查询 Dock -->
+  <link rel="stylesheet" href="tracking.css">
 </head>
 <body>
   <!-- 液态折射滤镜：仅用于背景光晕，产生弯曲流动感 -->
@@ -105,6 +107,9 @@
   <script src="inspiration.js"></script>
   <!-- 工作簿 Dock：默认空白，不再加载种子数据 -->
   <script src="workbook.js"></script>
+  <!-- 物流单号查询 Dock：解析器须先于界面脚本加载 -->
+  <script src="tracking-parser.js"></script>
+  <script src="tracking-dock.js"></script>
   <script src="renderer.js"></script>
   <!-- Dock 液态高亮胶囊：删除本行即可回退（无需改动 renderer.js） -->
   <script src="dock-pill.js"></script>

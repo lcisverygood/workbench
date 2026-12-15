@@ -25,7 +25,8 @@
     script: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4l-5 8 5 8M16 4l5 8-5 8"/><path d="M14 3l-4 18"/></svg>',
     play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>',
     pin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l-1 6 4 3v2H6v-2l4-3z"/><path d="M12 14v7"/></svg>',
-    workbook: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg>'
+    workbook: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg>',
+    tracking: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v10H3z"/><path d="M14 10h4l3 3v4h-7z"/><circle cx="7" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/></svg>'
   };
 
   const DOCK_ITEMS = [
@@ -33,7 +34,8 @@
     { id: 'files', label: '文件', icon: ICONS.folder },
     { id: 'todo', label: '待办', icon: ICONS.checklist },
     { id: 'notes', label: '备注', icon: ICONS.note },
-    { id: 'scripts', label: '脚本', icon: ICONS.script }
+    { id: 'scripts', label: '脚本', icon: ICONS.script },
+    { id: 'tracking', label: '物流', icon: ICONS.tracking }
   ];
 
   const TEMPLATES = [
@@ -79,6 +81,7 @@
 
   let state = null;
   let iconState = { active: false, dataUrl: null, sourceName: null };
+  let trackingCtx = null;
   let activeDock = 'files';
   let openedDockIds = []; // 顶部标签栏：本次会话中用过的 Dock（不写入 state，重启后重建）
   let activeLeafId = null;
@@ -198,7 +201,8 @@
   }
 
   /* 美化确认弹窗：复用工作簿的 wb-confirm 样式，替代丑陋的原生 confirm
-   * options 可选：{ okLabel, okClass, iconHtml } —— 兼容旧的第 4 个字符串参数 okLabel */
+   * options 可选：{ okLabel, okClass, iconHtml, iconClass } —— 兼容旧的第 4 个字符串参数 okLabel */
+  const NOTE_INFO_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
   function showConfirm(title, message, onYes, okLabel, options) {
     var opts = (options && typeof options === 'object') ? options : {};
     var label = opts.okLabel || (typeof okLabel === 'string' ? okLabel : '') || '确定删除';
@@ -210,7 +214,7 @@
     var box = document.createElement('div');
     box.className = 'wb-confirm';
     box.innerHTML =
-      '<div class="wb-confirm-icon">' + iconHtml + '</div>' +
+      '<div class="wb-confirm-icon' + (opts.iconClass ? ' ' + opts.iconClass : '') + '">' + iconHtml + '</div>' +
       '<div class="wb-confirm-title"></div>' +
       '<div class="wb-confirm-message"></div>' +
       '<div class="wb-prompt-actions">' +
@@ -649,13 +653,15 @@
     const isTodo = activeDock === 'todo';
     const isNotes = activeDock === 'notes';
     const isScripts = activeDock === 'scripts';
-    els.viewTitle.textContent = isWorkbook ? '工作簿' : (isScripts ? '脚本' : (isNotes ? '备注' : (isTodo ? '待办' : '文件')));
+    const isTracking = activeDock === 'tracking';
+    els.viewTitle.textContent = isWorkbook ? '工作簿' : (isTracking ? '物流' : (isScripts ? '脚本' : (isNotes ? '备注' : (isTodo ? '待办' : '文件'))));
     els.viewSubtitle.textContent = isWorkbook
       ? '标签页分类 · 自定义纵列 · 单元格一键复制'
-      : (isScripts ? '拖入 exe 脚本 · 点击运行在弹窗里拖文件处理'
-        : (isNotes ? '分区管理 · 文本钉桌面 · 搜索备注'
-          : (isTodo ? '勾选完成 · 拖拽排序 · 每周循环' : '拖入文件，双击打开')));
-    els.addRegionBtn.hidden = isWorkbook;
+      : (isTracking ? '拖入 xlsx · USPS 复制粘贴查 · UPS 免账号自动查 · 查完点导出表格生成新表'
+        : (isScripts ? '拖入 exe 脚本 · 点击运行在弹窗里拖文件处理'
+          : (isNotes ? '分区管理 · 文本钉桌面 · 搜索备注'
+            : (isTodo ? '勾选完成 · 拖拽排序 · 每周循环' : '拖入文件，双击打开'))));
+    els.addRegionBtn.hidden = isWorkbook || isTracking;
     els.addTodoBtn.hidden = isWorkbook || !(isTodo || isNotes);
     els.searchBtn.hidden = !isNotes;
     els.addTodoBtn.innerHTML = isNotes
@@ -712,6 +718,9 @@
     } else if (activeDock === 'files') els.workspace.appendChild(renderNode(state.root, 'files'));
     else if (activeDock === 'notes') els.workspace.appendChild(renderNoteView());
     else if (activeDock === 'scripts') els.workspace.appendChild(renderScriptView());
+    else if (activeDock === 'tracking') {
+      els.workspace.appendChild(window.TrackingDock.render(state, trackingCtx));
+    }
     else els.workspace.appendChild(renderTodoView());
     updateDock();
     updateActiveClasses();
@@ -2605,18 +2614,19 @@
       }
       if (permanent) {
         permanent.addEventListener('click', function () {
-          if (!window.confirm('确定彻底删除这条待办吗？此操作不可恢复。')) return;
-          if (found.weekly) {
-            const index = state.todo.weeklyItems.indexOf(found.item);
-            if (index >= 0) state.todo.weeklyItems.splice(index, 1);
-          } else {
-            const index = found.leaf.items.indexOf(found.item);
-            if (index >= 0) found.leaf.items.splice(index, 1);
-          }
-          save();
-          render();
-          openAllModal();
-          toast('待办已彻底删除');
+          showConfirm('彻底删除待办', '确定彻底删除这条待办吗？此操作不可恢复。', function () {
+            if (found.weekly) {
+              const index = state.todo.weeklyItems.indexOf(found.item);
+              if (index >= 0) state.todo.weeklyItems.splice(index, 1);
+            } else {
+              const index = found.leaf.items.indexOf(found.item);
+              if (index >= 0) found.leaf.items.splice(index, 1);
+            }
+            save();
+            render();
+            openAllModal();
+            toast('待办已彻底删除');
+          }, '彻底删除');
         });
       }
       if (soft) {
@@ -2887,12 +2897,13 @@
     });
     header.querySelector('[data-action="delete"]').addEventListener('click', function () {
       if (countLeaves(state.notes.customRoot) <= 1) { toast('至少保留一个备注分区'); return; }
-      if (!window.confirm('确定删除备注分区「' + leaf.name + '」吗？\n备注只会从页面移除，WPS 原文件不会删除。')) return;
-      const result = removeLeaf(state.notes.customRoot, leaf.id);
-      if (!result) return;
-      state.notes.customRoot = result;
-      if (activeLeafId === leaf.id) activeLeafId = firstLeafId(state.notes.customRoot);
-      saveAndRender();
+      showConfirm('删除备注分区', '确定删除备注分区「' + leaf.name + '」吗？备注只会从页面移除，WPS 原文件不会删除。', function () {
+        const result = removeLeaf(state.notes.customRoot, leaf.id);
+        if (!result) return;
+        state.notes.customRoot = result;
+        if (activeLeafId === leaf.id) activeLeafId = firstLeafId(state.notes.customRoot);
+        saveAndRender();
+      }, '确定删除');
     });
 
     element.appendChild(header);
@@ -2958,11 +2969,12 @@
     });
     bar.querySelector('[data-bulk="remove"]').addEventListener('click', function () {
       if (!noteBulkSelected.size) { toast('请先选择备注'); return; }
-      if (!window.confirm('确定从页面移除选中的 ' + noteBulkSelected.size + ' 个备注吗？\nWPS 原文件不会删除。')) return;
-      leaf.notes = leaf.notes.filter(function (note) { return !noteBulkSelected.has(note.id); });
-      exitNoteBulkMode();
-      saveAndRender();
-      toast('已从页面移除，电脑中的原文件未删除');
+      showConfirm('移除备注', '确定从页面移除选中的 ' + noteBulkSelected.size + ' 个备注吗？WPS 原文件不会删除。', function () {
+        leaf.notes = leaf.notes.filter(function (note) { return !noteBulkSelected.has(note.id); });
+        exitNoteBulkMode();
+        saveAndRender();
+        toast('已从页面移除，电脑中的原文件未删除');
+      }, '确定移除');
     });
     bar.querySelector('[data-bulk="exit"]').addEventListener('click', function () {
       exitNoteBulkMode();
@@ -3101,12 +3113,13 @@
     });
     element.querySelector('[data-action="remove"]').addEventListener('click', function (event) {
       event.stopPropagation();
-      const suffix = item.kind === 'wps' ? '\nWPS 原文件不会删除。' : '';
-      if (!window.confirm('确定从页面移除备注「' + (item.title || '未命名备注') + '」吗？' + suffix)) return;
-      const index = leaf.notes.findIndex(function (entry) { return entry.id === item.id; });
-      if (index >= 0) leaf.notes.splice(index, 1);
-      saveAndRender();
-      toast('备注已从页面移除');
+      const suffix = item.kind === 'wps' ? ' WPS 原文件不会删除。' : '';
+      showConfirm('移除备注', '确定从页面移除备注「' + (item.title || '未命名备注') + '」吗？' + suffix, function () {
+        const index = leaf.notes.findIndex(function (entry) { return entry.id === item.id; });
+        if (index >= 0) leaf.notes.splice(index, 1);
+        saveAndRender();
+        toast('备注已从页面移除');
+      }, '确定移除');
     });
 
     element.addEventListener('dragstart', function (event) {
@@ -3442,12 +3455,13 @@
         });
       });
       row.querySelector('[data-remove]').addEventListener('click', function () {
-        if (!window.confirm('从备注中移除附件「' + baseName(attachment.path) + '」吗？\n电脑中的原文件不会删除。')) return;
-        note.attachments.splice(index, 1);
-        save();
-        render();
-        openAttachmentsModal(noteId);
-        toast('附件已从备注中移除');
+        showConfirm('移除附件', '从备注中移除附件「' + baseName(attachment.path) + '」吗？电脑中的原文件不会删除。', function () {
+          note.attachments.splice(index, 1);
+          save();
+          render();
+          openAttachmentsModal(noteId);
+          toast('附件已从备注中移除');
+        }, '确定移除');
       });
     });
   }
@@ -3482,17 +3496,18 @@
     });
     modal.onclick = function (event) { if (event.target === modal) closeModal(modal); };
     modal.querySelector('[data-reset-layout]').addEventListener('click', function () {
-      if (!window.confirm('将所有备注合并到一个分区并重置分区布局吗？\n备注内容不会删除。')) return;
-      const allNotes = [];
-      forEachLeaf(state.notes.customRoot, function (leaf) {
-        leaf.notes.forEach(function (note) { allNotes.push(note); });
-      });
-      const leaf = { id: uid(), type: 'leaf', name: '常用备注', notes: allNotes, hidden: false };
-      state.notes.customRoot = leaf;
-      activeLeafId = leaf.id;
-      saveAndRender();
-      openNotesModal();
-      toast('备注布局已整理，内容已保留');
+      showConfirm('整理备注布局', '将所有备注合并到一个分区并重置分区布局吗？备注内容不会删除。', function () {
+        const allNotes = [];
+        forEachLeaf(state.notes.customRoot, function (leaf) {
+          leaf.notes.forEach(function (note) { allNotes.push(note); });
+        });
+        const leaf = { id: uid(), type: 'leaf', name: '常用备注', notes: allNotes, hidden: false };
+        state.notes.customRoot = leaf;
+        activeLeafId = leaf.id;
+        saveAndRender();
+        openNotesModal();
+        toast('备注布局已整理，内容已保留');
+      }, undefined, { okLabel: '确定整理', okClass: 'wb-btn-primary', iconHtml: NOTE_INFO_ICON, iconClass: 'is-info' });
     });
     modal.querySelectorAll('[data-toggle]').forEach(function (button) {
       button.addEventListener('click', function () {
@@ -3580,24 +3595,30 @@
   function revealNoteItem(noteId, leafId) {
     const leaf = findLeaf(state.notes.customRoot, leafId);
     if (!leaf) return;
-    if (leaf.hidden) {
-      if (!window.confirm('该备注位于隐藏分区「' + leaf.name + '」，是否显示并定位？')) return;
-      leaf.hidden = false;
+    function finish() {
+      activeLeafId = leaf.id;
+      state.activeNoteLeafId = leaf.id;
+      closeModal(els.searchModal);
+      saveAndRender();
+      setTimeout(function () {
+        let element = null;
+        document.querySelectorAll('.note-item[data-note-id]').forEach(function (node) {
+          if (node.dataset.noteId === noteId) element = node;
+        });
+        if (!element) return;
+        element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        element.classList.add('note-search-hit');
+        setTimeout(function () { element.classList.remove('note-search-hit'); }, 2600);
+      }, 120);
     }
-    activeLeafId = leaf.id;
-    state.activeNoteLeafId = leaf.id;
-    closeModal(els.searchModal);
-    saveAndRender();
-    setTimeout(function () {
-      let element = null;
-      document.querySelectorAll('.note-item[data-note-id]').forEach(function (node) {
-        if (node.dataset.noteId === noteId) element = node;
-      });
-      if (!element) return;
-      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      element.classList.add('note-search-hit');
-      setTimeout(function () { element.classList.remove('note-search-hit'); }, 2600);
-    }, 120);
+    if (leaf.hidden) {
+      showConfirm('显示隐藏分区', '该备注位于隐藏分区「' + leaf.name + '」，是否显示并定位？', function () {
+        leaf.hidden = false;
+        finish();
+      }, undefined, { okLabel: '显示并定位', okClass: 'wb-btn-primary', iconHtml: NOTE_INFO_ICON, iconClass: 'is-info' });
+      return;
+    }
+    finish();
   }
 
   function openNoteSearchModal() {
@@ -4205,8 +4226,82 @@
     if (window.WorkbookDock && typeof window.WorkbookDock.ensureState === 'function') {
       window.WorkbookDock.ensureState(state);
     }
+    if (window.TrackingDock) {
+      trackingCtx = {
+        save: save,
+        render: render,
+        toast: toast,
+        readXlsx: function (filePath) {
+          if (!api || typeof api.readWorkbookXlsx !== 'function') return Promise.resolve({ ok: false, message: '导入需要在桌面应用中运行' });
+          return api.readWorkbookXlsx(filePath);
+        },
+        exportXlsx: function (payload) {
+          if (!api || typeof api.exportWorkbookXlsx !== 'function') return Promise.resolve({ ok: false, message: '导出需要在桌面应用中运行' });
+          return api.exportWorkbookXlsx(payload);
+        },
+        getPathForFile: function (file) {
+          if (!api || typeof api.getPathForFile !== 'function') return '';
+          return api.getPathForFile(file);
+        },
+        showItemInFolder: function (target) {
+          if (api && typeof api.showItemInFolder === 'function') api.showItemInFolder(target);
+        },
+        trackingStart: function (payload) {
+          if (!api || typeof api.trackingStart !== 'function') return Promise.resolve({ ok: false, message: '查询需要在桌面应用中运行' });
+          return api.trackingStart(payload);
+        },
+        onTrackingResults: function (callback) {
+          if (api && typeof api.onTrackingResults === 'function') return api.onTrackingResults(callback);
+          return function () {};
+        },
+        onTrackingState: function (callback) {
+          if (api && typeof api.onTrackingState === 'function') return api.onTrackingState(callback);
+          return function () {};
+        },
+        trackingCopyBatch: function () {
+          if (!api || typeof api.trackingCopyBatch !== 'function') return Promise.resolve({ ok: false, message: '需要在桌面应用中运行' });
+          return api.trackingCopyBatch();
+        },
+        trackingNextBatch: function () {
+          if (!api || typeof api.trackingNextBatch !== 'function') return Promise.resolve({ ok: false, message: '需要在桌面应用中运行' });
+          return api.trackingNextBatch();
+        },
+        trackingParse: function (text) {
+          if (!api || typeof api.trackingParse !== 'function') return Promise.resolve({ ok: false, message: '需要在桌面应用中运行' });
+          return api.trackingParse(text);
+        },
+        trackingOpenPage: function () {
+          if (!api || typeof api.trackingOpenPage !== 'function') return Promise.resolve({ ok: false });
+          return api.trackingOpenPage();
+        },
+        trackingUpsTest: function (payload) {
+          if (!api || typeof api.trackingUpsTest !== 'function') return Promise.resolve({ ok: false, message: '需要在桌面应用中运行' });
+          return api.trackingUpsTest(payload);
+        },
+        trackingUpsQuery: function (payload) {
+          if (!api || typeof api.trackingUpsQuery !== 'function') return Promise.resolve({ ok: false, message: '需要在桌面应用中运行' });
+          return api.trackingUpsQuery(payload);
+        },
+        onTrackingUpsProgress: function (callback) {
+          if (api && typeof api.onTrackingUpsProgress === 'function') return api.onTrackingUpsProgress(callback);
+          return function () {};
+        },
+        openExternalUrl: function (url) {
+          if (!api || typeof api.openExternalUrl !== 'function') return Promise.resolve({ ok: false });
+          return api.openExternalUrl(url);
+        },
+        openPath: function (target) {
+          if (api && typeof api.openPath === 'function') return api.openPath(target);
+          return Promise.resolve(null);
+        },
+        confirm: function (title, message, onYes, okLabel, options) {
+          showConfirm(title, message, onYes, okLabel, options);
+        }
+      };
+      window.TrackingDock.init(state, trackingCtx);
+    }
     namingRoot = state.root;
-    activeDock = ['workbook', 'files', 'todo', 'notes', 'scripts'].indexOf(state.activeDock) >= 0 ? state.activeDock : 'files';
+    activeDock = ['workbook', 'files', 'todo', 'notes', 'scripts', 'tracking'].indexOf(state.activeDock) >= 0 ? state.activeDock : 'files';
     openedDockIds = [activeDock]; // 不持久化：每次启动只重建当前模块这一个标签
     if (activeDock === 'workbook') {
       // 工作簿无分区概念，activeLeafId 保持默认即可
