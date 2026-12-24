@@ -658,7 +658,7 @@
     els.viewSubtitle.textContent = isWorkbook
       ? '标签页分类 · 自定义纵列 · 单元格一键复制'
       : (isTracking ? '拖入 xlsx · USPS 复制粘贴查 · UPS 免账号自动查 · 查完点导出表格生成新表'
-        : (isScripts ? '拖入 exe 脚本 · 点击运行在弹窗里拖文件处理'
+        : (isScripts ? '内置模板批量拼接 · 拖入 exe 脚本运行'
           : (isNotes ? '分区管理 · 文本钉桌面 · 搜索备注'
             : (isTodo ? '勾选完成 · 拖拽排序 · 每周循环' : '拖入文件，双击打开'))));
     els.addRegionBtn.hidden = isWorkbook || isTracking;
@@ -3797,8 +3797,13 @@
   function renderScriptView() {
     const wrapper = document.createElement('div');
     wrapper.className = 'node node-row script-view';
+    if (window.ScriptBuiltin && typeof window.ScriptBuiltin.render === 'function') {
+      wrapper.appendChild(window.ScriptBuiltin.render(state, { save: save, toast: toast }));
+    }
     const custom = renderNode(state.scripts.customRoot, 'scripts');
-    custom.style.flexGrow = '1';
+    custom.classList.add('script-tree');
+    custom.style.flex = '1 1 0';
+    custom.style.minHeight = '0';
     wrapper.appendChild(custom);
     return wrapper;
   }
@@ -4223,6 +4228,9 @@
     ensureTodoState();
     ensureNoteState();
     ensureScriptState();
+    if (window.ScriptBuiltin && typeof window.ScriptBuiltin.ensureState === 'function') {
+      window.ScriptBuiltin.ensureState(state);
+    }
     if (window.WorkbookDock && typeof window.WorkbookDock.ensureState === 'function') {
       window.WorkbookDock.ensureState(state);
     }
@@ -4365,7 +4373,7 @@
     } else if (activeDock === 'notes') {
       toast('添加备注 → 选择纯文本或 WPS 文件；文本备注双击可钉到桌面，可拖动标题栏和调整右下角大小。');
     } else if (activeDock === 'scripts') {
-      toast('把 exe 脚本拖进分区 → 在输入区拖入文件 → 点「运行」→ 输出区查看文本反馈和结果文件。');
+      toast('内置「模板批量拼接」：填模板 + 相关数据点运行即可复制；exe 脚本：拖进分区 → 点运行 → 在弹窗里拖入文件处理。');
     } else if (activeDock === 'todo') {
       toast('双击待办可编辑；分区眼睛图标可隐藏；拖拽或框选可批量操作。');
     } else {

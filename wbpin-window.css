@@ -113,6 +113,35 @@ body {
   border-bottom: 1px solid rgba(182, 114, 75, 0.4);
 }
 .wbp-table td { color: #4a3d33; background: rgba(255, 255, 255, 0.5); position: relative; }
+/* 列宽拖拽：贴在本列表头右边缘，左右拖动调整该列宽度 */
+.wbp-table th { padding-right: 14px; }
+.wbp-th-text { display: inline-block; }
+.wbp-col-resizer {
+  position: absolute;
+  top: 0; right: 0; bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 3;
+}
+.wbp-col-resizer::after {
+  content: "";
+  position: absolute;
+  right: 1px; top: 6px; bottom: 6px;
+  width: 2px;
+  border-radius: 2px;
+  background: #b6724b;
+  opacity: 0;
+  transition: opacity 0.15s ease, width 0.15s ease;
+}
+.wbp-table th:hover .wbp-col-resizer::after { opacity: 0.35; }
+.wbp-col-resizer:hover::after { opacity: 0.95; width: 3px; }
+.wbp-table.cols-fixed { table-layout: fixed; }
+.wbp-table.cols-fixed th,
+.wbp-table.cols-fixed td { max-width: none; }
+body.wbp-col-resizing { user-select: none; cursor: col-resize; }
+body.wbp-col-resizing .wbp-table th,
+body.wbp-col-resizing .wbp-table td { cursor: col-resize; }
+body[data-theme="dark"] .wbp-col-resizer::after { background: #e6b996; }
 .wbp-table tbody tr:nth-child(2n) td { background: rgba(246, 238, 222, 0.5); }
 .wbp-table tbody tr:hover td { background: rgba(255, 255, 255, 0.9); }
 .wbp-cell-text { white-space: pre-wrap; word-break: break-word; }

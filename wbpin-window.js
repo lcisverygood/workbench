@@ -23,6 +23,81 @@
 
   const COPY_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
 
+  let colWidths = {}; // pinId -> [width...]，拖动列宽后记住
+  const COL_MIN = 56;
+  const COL_MAX = 1100;
+  function colWidthKey(id) { return 'wbpin:colwidths:' + (id || 'default'); }
+  function loadColWidths(id) {
+    if (!id || Object.prototype.hasOwnProperty.call(colWidths, id)) return;
+    try {
+      var raw = window.localStorage.getItem(colWidthKey(id));
+      var parsed = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(parsed)) colWidths[id] = parsed;
+    } catch (error) { /* noop */ }
+  }
+  function saveColWidths(id) {
+    if (!id) return;
+    try { window.localStorage.setItem(colWidthKey(id), JSON.stringify(colWidths[id] || [])); } catch (error) { /* noop */ }
+  }
+  function applyColWidths() {
+    if (!table) return;
+    var cols = table.querySelectorAll('colgroup col');
+    var widths = pinId ? colWidths[pinId] : null;
+    var valid = Array.isArray(widths) && widths.length === cols.length && cols.length > 0 &&
+      widths.every(function (w) { return typeof w === 'number' && w > 0; });
+    if (!valid) {
+      table.classList.remove('cols-fixed');
+      table.style.width = '';
+      for (var k = 0; k < cols.length; k++) cols[k].style.width = '';
+      return;
+    }
+    table.classList.add('cols-fixed');
+    var total = 0;
+    for (var i = 0; i < cols.length; i++) {
+      var w = Math.max(COL_MIN, Math.min(COL_MAX, Math.round(widths[i])));
+      cols[i].style.width = w + 'px';
+      total += w;
+    }
+    table.style.width = total + 'px';
+  }
+  function startColResize(index, event) {
+    if (!table || !pinId) return;
+    var ths = table.querySelectorAll('thead th');
+    if (!ths.length || index < 0 || index >= ths.length) return;
+    event.preventDefault();
+    event.stopPropagation();
+    var widths = (colWidths[pinId] || []).slice();
+    // 第一次拖动先按当前实际渲染宽度快照所有列，切到固定布局后宽度不会跳
+    var needSnapshot = widths.length !== ths.length || widths.some(function (w) { return !(w > 0); });
+    if (needSnapshot) {
+      widths = [];
+      for (var i = 0; i < ths.length; i++) {
+        widths.push(Math.max(COL_MIN, Math.round(ths[i].getBoundingClientRect().width)));
+      }
+    }
+    colWidths[pinId] = widths;
+    applyColWidths();
+    var startW = widths[index];
+    var startX = event.clientX;
+    document.body.classList.add('wbp-col-resizing');
+    function onMove(e) {
+      var w = Math.max(COL_MIN, Math.min(COL_MAX, Math.round(startW + (e.clientX - startX))));
+      if (widths[index] === w) return;
+      widths[index] = w;
+      applyColWidths();
+    }
+    function onUp() {
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+      document.body.classList.remove('wbp-col-resizing');
+      colWidths[pinId] = widths;
+      applyColWidths();
+      saveColWidths(pinId);
+    }
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  }
+
   let pinId = null;
   let isPinned = true;
   let columns = [];
@@ -117,8 +192,8 @@
     if (actionBar) actionBar.hidden = role !== 'notes';
     if (hintEl) {
       hintEl.textContent = role === 'notes'
-        ? '点「中文备注」/「原因」格选中，可只选一个 · 底部生成回填 · 悬停可复制'
-        : '点单元格选回填位置（再点取消）· 有括号填中文备注、有 Reason 行填原因 · 悬停可复制';
+        ? '点「中文备注」/「原因」格选中，可只选一个 · 底部生成回填 · 悬停可复制 · 拖表头边缘调列宽'
+        : '点单元格选回填位置（再点取消）· 有括号填中文备注、有 Reason 行填原因 · 拖表头边缘调列宽';
     }
 
     if (!columns.length || !rows.length) {
@@ -130,9 +205,13 @@
     table.hidden = false;
     emptyEl.hidden = true;
 
-    let html = '<thead><tr>';
-    columns.forEach(function (col) {
-      html += '<th>' + esc(col.title) + '</th>';
+    loadColWidths(pinId);
+    let html = '<colgroup>';
+    columns.forEach(function () { html += '<col>'; });
+    html += '</colgroup><thead><tr>';
+    columns.forEach(function (col, ci) {
+      html += '<th data-col="' + ci + '"><span class="wbp-th-text">' + esc(col.title) + '</span>' +
+        '<span class="wbp-col-resizer" data-col="' + ci + '" title="左右拖动调整本列宽度"></span></th>';
     });
     html += '</tr></thead><tbody>';
     rows.forEach(function (row, ri) {
@@ -148,6 +227,7 @@
     });
     html += '</tbody>';
     table.innerHTML = html;
+    applyColWidths();
     applySessionHighlight();
   }
 
@@ -222,6 +302,11 @@
 
   // 事件委托：复制按钮优先，其次单元格/行选择
   if (table) {
+    table.addEventListener('mousedown', function (event) {
+      var handle = event.target.closest ? event.target.closest('.wbp-col-resizer') : null;
+      if (!handle) return;
+      startColResize(Number(handle.getAttribute('data-col')), event);
+    });
     table.addEventListener('click', function (event) {
       var btn = event.target.closest ? event.target.closest('.wbp-cell-copy') : null;
       if (btn) {

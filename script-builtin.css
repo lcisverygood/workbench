@@ -1,0 +1,127 @@
+/* 脚本 Dock 内置脚本「模板批量拼接」 */
+.script-view {
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+.script-view > .sbt-card { flex: 0 0 auto; width: 100%; }
+.script-view > .script-tree {
+  flex: 1 1 0;
+  min-height: 90px;
+  height: auto;
+}
+
+.sbt-card {
+  border: 1px solid var(--glass-border, var(--line));
+  border-radius: 14px;
+  background: var(--glass-tint, #fff);
+  box-shadow: var(--glass-inset, 0 1px 2px rgba(24, 39, 75, 0.03));
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 62vh;
+}
+.sbt-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 11px;
+  background: var(--glass-tint, #fafbfd);
+  border-bottom: 1px solid var(--glass-border-soft, var(--line));
+}
+.sbt-card.collapsed .sbt-head { border-bottom-color: transparent; }
+.sbt-icon { width: 22px; height: 22px; color: var(--accent); flex: 0 0 auto; }
+.sbt-icon svg { width: 100%; height: 100%; }
+.sbt-meta { flex: 1; min-width: 0; }
+.sbt-name {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 13px; font-weight: 650; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sbt-badge {
+  flex: 0 0 auto;
+  font-size: 10px; font-weight: 500;
+  padding: 1px 6px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent);
+  border: 1px solid var(--glass-border-soft, transparent);
+}
+.sbt-sub {
+  margin-top: 2px;
+  font-size: 10.5px; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sbt-toggle {
+  flex: 0 0 auto;
+  border: 1px solid var(--glass-border, var(--line-strong));
+  background: var(--glass-tint, #fff);
+  color: var(--secondary-text, var(--muted));
+  border-radius: 8px;
+  padding: 3px 9px;
+  font: inherit; font-size: 10.5px;
+  cursor: pointer;
+}
+.sbt-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+.sbt-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 11px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: var(--glass-tint, transparent);
+}
+.sbt-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+.sbt-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sbt-label {
+  font-size: 11.5px; font-weight: 650;
+  color: var(--secondary-text, #5b687b);
+  display: flex; align-items: baseline; gap: 6px;
+}
+.sbt-label em {
+  font-style: normal; font-weight: 400; font-size: 10.5px; color: var(--muted);
+}
+.sbt-input {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  min-height: 64px;
+  border: 1px solid var(--glass-border, var(--line-strong));
+  border-radius: 9px;
+  background: var(--input-bg, #fff);
+  color: var(--text);
+  font-family: Consolas, "Microsoft YaHei", "PingFang SC", monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  padding: 7px 9px;
+}
+.sbt-input::placeholder { color: var(--muted); opacity: 0.75; }
+.sbt-input:focus { outline: none; border-color: var(--accent); }
+.sbt-output { min-height: 92px; }
+.sbt-actions {
+  display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+}
+.sbt-btn {
+  border: 1px solid var(--glass-border, var(--line-strong));
+  background: var(--glass-tint, #fff);
+  color: var(--secondary-text, var(--muted));
+  border-radius: 8px;
+  padding: 5px 11px;
+  font: inherit; font-size: 11px;
+  box-shadow: var(--glass-inset, none);
+  cursor: pointer;
+}
+.sbt-btn:hover { border-color: var(--accent); color: var(--accent); }
+.sbt-status {
+  flex: 1; min-width: 120px;
+  font-size: 10.5px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sbt-status.ok { color: var(--accent); }
+.sbt-status.warn { color: var(--danger); }
